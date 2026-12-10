@@ -86,14 +86,23 @@ export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
   // State-dependent tools: an agent only sees these while the cart has items.
   const remove = useWebMCP<Input>({
     name: "remove_from_cart",
-    description: "Removes every unit of one product from the shopping cart. Returns the updated cart.",
+    description:
+      "Removes units of one product from the shopping cart: `qty` units, or every unit when `qty` is omitted. Returns the updated cart.",
     inputSchema: {
       type: "object",
-      properties: { sku: { type: "string", description: "SKU of a product currently in the cart" } },
+      properties: {
+        sku: { type: "string", description: "SKU of a product currently in the cart" },
+        qty: {
+          type: "integer",
+          minimum: 1,
+          maximum: 99,
+          description: "Units to remove, at most the units in the cart. Omit to remove every unit",
+        },
+      },
       required: ["sku"],
     },
     enabled: !cartIsEmpty,
-    execute: (input) => settled(removeFromCart(input?.sku)),
+    execute: (input) => settled(removeFromCart(input?.sku, input?.qty)),
   });
 
   const clear = useWebMCP<Input>({
