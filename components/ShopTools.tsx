@@ -80,6 +80,7 @@ export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
       },
       required: ["sku"],
     },
+    annotations: { readOnlyHint: false, consequentialHint: false },
     execute: (input) => settled(addToCart(input?.sku, input?.qty)),
   });
 
@@ -101,6 +102,7 @@ export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
       },
       required: ["sku"],
     },
+    annotations: { readOnlyHint: false, consequentialHint: false },
     enabled: !cartIsEmpty,
     execute: (input) => settled(removeFromCart(input?.sku, input?.qty)),
   });
@@ -108,6 +110,7 @@ export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
   const clear = useWebMCP<Input>({
     name: "clear_cart",
     description: "Empties the shopping cart.",
+    annotations: { readOnlyHint: false, consequentialHint: false },
     enabled: !cartIsEmpty,
     execute: () => settled(clearCart()),
   });
