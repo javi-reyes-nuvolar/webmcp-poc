@@ -1,7 +1,17 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { PRODUCTS, ShopError, addToCart, checkout, clearCart, getServerState, getState, removeFromCart, subscribe } from "@/lib/shop";
+import {
+  ShopError,
+  addToCart,
+  checkout,
+  clearCart,
+  declineCheckout,
+  getServerState,
+  getState,
+  removeFromCart,
+  subscribe,
+} from "@/lib/shop";
 import { ShopTools } from "./ShopTools";
 import { ToolInspector } from "./ToolInspector";
 import styles from "@/app/page.module.css";
@@ -9,7 +19,7 @@ import styles from "@/app/page.module.css";
 const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
 
 export function Shop() {
-  const { cart, lastOrder } = useSyncExternalStore(subscribe, getState, getServerState);
+  const { products, cart, lastOrder, awaitingConfirmation } = useSyncExternalStore(subscribe, getState, getServerState);
   const [error, setError] = useState<string | null>(null);
 
   // UI buttons call the same service functions as the WebMCP tools.
@@ -37,7 +47,7 @@ export function Shop() {
         <section className={styles.panel} aria-labelledby="catalog-title">
           <h2 id="catalog-title">Catálogo</h2>
           <ul className={styles.products}>
-            {PRODUCTS.map((product) => (
+            {products.map((product) => (
               <li key={product.sku}>
                 <div>
                   <strong>{product.name}</strong>
@@ -84,14 +94,39 @@ export function Shop() {
               <p className={styles.total}>
                 Total <strong data-testid="cart-total">{eur.format(cart.total)}</strong>
               </p>
-              <div className={styles.actions}>
-                <button type="button" onClick={act(clearCart)}>
-                  Vaciar
-                </button>
-                <button type="button" className={styles.primary} onClick={act(checkout)}>
-                  Finalizar pedido (demo)
-                </button>
-              </div>
+              {awaitingConfirmation ? (
+                // An agent called the checkout tool: nothing is ordered until
+                // the user answers here.
+                <div
+                  role="alertdialog"
+                  aria-labelledby="confirm-title"
+                  aria-describedby="confirm-text"
+                  className={styles.confirm}
+                  data-testid="checkout-confirm"
+                >
+                  <strong id="confirm-title">Un agente quiere finalizar este pedido</strong>
+                  <p id="confirm-text">
+                    Revisa las líneas y el total ({eur.format(cart.total)}). No se crea ningún pedido hasta que confirmes.
+                  </p>
+                  <div className={styles.actions}>
+                    <button type="button" onClick={act(declineCheckout)}>
+                      Rechazar
+                    </button>
+                    <button type="button" className={styles.primary} onClick={act(checkout)} autoFocus>
+                      Confirmar pedido
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.actions}>
+                  <button type="button" onClick={act(clearCart)}>
+                    Vaciar
+                  </button>
+                  <button type="button" className={styles.primary} onClick={act(checkout)}>
+                    Finalizar pedido (demo)
+                  </button>
+                </div>
+              )}
             </>
           )}
           {lastOrder && (

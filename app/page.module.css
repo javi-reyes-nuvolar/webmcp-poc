@@ -97,6 +97,17 @@
   gap: 8px;
 }
 
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #d97706;
+  background: color-mix(in srgb, #d97706 14%, transparent);
+  font-size: 0.9rem;
+}
+
 .badgeOn,
 .badgeOff,
 .badgeError {
