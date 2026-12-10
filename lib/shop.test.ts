@@ -1,0 +1,226 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// lib/shop.ts keeps its state at module level, so every test loads a fresh copy.
+let shop: typeof import("./shop");
+
+beforeEach(async () => {
+  vi.resetModules();
+  shop = await import("./shop");
+});
+
+const stockOf = (sku: string) => shop.getState().products.find((p) => p.sku === sku)!.stock;
+
+describe("searchProducts", () => {
+  it("lists the whole catalog with no filters", () => {
+    expect(shop.searchProducts()).toHaveLength(8);
+    expect(shop.searchProducts({})).toHaveLength(8);
+  });
+
+  it("matches name or SKU, ignoring case and surrounding spaces", () => {
+    expect(shop.searchProducts({ query: "  MOLINILLO " }).map((p) => p.sku)).toEqual(["GR-100", "GR-200"]);
+    expect(shop.searchProducts({ query: "cf-1" }).map((p) => p.sku)).toEqual(["CF-100"]);
+  });
+
+  it("combines category and maxPrice", () => {
+    expect(shop.searchProducts({ category: "brewer", maxPrice: 30 }).map((p) => p.sku)).toEqual(["BR-100"]);
+    expect(shop.searchProducts({ maxPrice: 0 })).toEqual([]);
+  });
+
+  it.each([
+    [{ query: 5 }, "`query` must be a string."],
+    [{ category: "tea" }, "`category` must be one of: grinder, brewer, coffee, accessory."],
+    [{ maxPrice: "10" }, "`maxPrice` must be a non-negative number."],
+    [{ maxPrice: -1 }, "`maxPrice` must be a non-negative number."],
+    [{ maxPrice: Infinity }, "`maxPrice` must be a non-negative number."],
+  ])("rejects %j", (input, message) => {
+    expect(() => shop.searchProducts(input)).toThrow(new shop.ShopError(message));
+  });
+});
+
+describe("addToCart", () => {
+  it("adds one unit by default and accumulates quantities", () => {
+    shop.addToCart("BR-100");
+    const cart = shop.addToCart("BR-100", 2);
+    expect(cart.lines).toEqual([
+      { sku: "BR-100", name: "Cafetera de filtro V60", qty: 3, unitPrice: 28, lineTotal: 84 },
+    ]);
+    expect(cart.total).toBe(84);
+    expect(shop.getState().cart).toBe(cart);
+  });
+
+  it("normalizes the SKU and rounds totals to cents", () => {
+    shop.addToCart(" cf-100 ", 3); // 3 × 14.5
+    const cart = shop.addToCart("ac-200", 3); // 3 × 7.5
+    expect(cart.lines.map((l) => l.lineTotal)).toEqual([43.5, 22.5]);
+    expect(cart.total).toBe(66);
+  });
+
+  it.each([
+    [undefined, "`sku` must be a non-empty string."],
+    ["   ", "`sku` must be a non-empty string."],
+    [42, "`sku` must be a non-empty string."],
+    ["XX-999", 'Unknown SKU "XX-999". Call search_products to list valid SKUs.'],
+  ])("rejects sku %j", (sku, message) => {
+    expect(() => shop.addToCart(sku)).toThrow(new shop.ShopError(message));
+  });
+
+  it.each(["2", 0, -1, 1.5, 100, null, NaN])("rejects qty %j", (qty) => {
+    expect(() => shop.addToCart("BR-100", qty)).toThrow("`qty` must be an integer between 1 and 99.");
+    expect(shop.getState().cart.lines).toEqual([]);
+  });
+
+  it("refuses out-of-stock products and quantities above stock", () => {
+    expect(() => shop.addToCart("CF-200")).toThrow("CF-200 is out of stock.");
+    shop.addToCart("GR-200", 2);
+    expect(() => shop.addToCart("GR-200")).toThrow("Only 2 units of GR-200 in stock (2 already in cart).");
+    expect(shop.getState().cart.lines[0].qty).toBe(2);
+  });
+});
+
+describe("removeFromCart and clearCart", () => {
+  it("removes every unit of one product", () => {
+    shop.addToCart("BR-100", 2);
+    shop.addToCart("AC-100");
+    expect(shop.removeFromCart("br-100").lines.map((l) => l.sku)).toEqual(["AC-100"]);
+  });
+
+  it("rejects a product that is not in the cart", () => {
+    expect(() => shop.removeFromCart("BR-100")).toThrow("BR-100 is not in the cart.");
+  });
+
+  it("empties the cart", () => {
+    shop.addToCart("BR-100");
+    expect(shop.clearCart()).toEqual({ lines: [], total: 0 });
+  });
+});
+
+describe("checkout", () => {
+  it("creates an order, empties the cart and takes the units out of stock", () => {
+    shop.addToCart("GR-100", 2);
+    shop.addToCart("CF-100");
+    const order = shop.checkout();
+    expect(order).toMatchObject({ orderId: "DEMO-0001", total: 192.5 });
+    expect(order.lines.map((l) => [l.sku, l.qty])).toEqual([["GR-100", 2], ["CF-100", 1]]);
+    expect(shop.getState().cart.lines).toEqual([]);
+    expect(shop.getState().lastOrder).toBe(order);
+    expect(stockOf("GR-100")).toBe(3);
+    expect(stockOf("CF-100")).toBe(19);
+    expect(stockOf("BR-100")).toBe(12);
+  });
+
+  it("does not sell the same stock twice", () => {
+    shop.addToCart("GR-200", 2);
+    shop.checkout();
+    expect(shop.searchProducts({ query: "GR-200" })[0].stock).toBe(0);
+    expect(() => shop.addToCart("GR-200")).toThrow("GR-200 is out of stock.");
+  });
+
+  it("numbers orders in sequence and rejects an empty cart", () => {
+    expect(() => shop.checkout()).toThrow("The cart is empty.");
+    shop.addToCart("BR-100");
+    shop.checkout();
+    shop.addToCart("BR-100");
+    expect(shop.checkout().orderId).toBe("DEMO-0002");
+  });
+});
+
+describe("requestCheckout", () => {
+  /** Resolves to "pending" if the promise has not settled after a macrotask. */
+  const peek = (promise: Promise<unknown>) =>
+    Promise.race([promise.then(() => "resolved", () => "rejected"), new Promise((r) => setTimeout(() => r("pending")))]);
+
+  it("places nothing until the user confirms", async () => {
+    shop.addToCart("BR-100", 2);
+    const request = shop.requestCheckout();
+    expect(shop.getState().awaitingConfirmation).toBe(true);
+    expect(await peek(request)).toBe("pending");
+    expect(shop.getState().lastOrder).toBeNull();
+    expect(stockOf("BR-100")).toBe(12);
+
+    const order = shop.checkout(); // the user's "confirm" button
+    await expect(request).resolves.toBe(order);
+    expect(shop.getState().awaitingConfirmation).toBe(false);
+    expect(stockOf("BR-100")).toBe(10);
+  });
+
+  it("rejects when the user declines and keeps the cart", async () => {
+    shop.addToCart("BR-100");
+    const request = shop.requestCheckout();
+    shop.declineCheckout();
+    await expect(request).rejects.toThrow("The user declined the order.");
+    expect(shop.getState()).toMatchObject({ awaitingConfirmation: false, lastOrder: null });
+    expect(shop.getState().cart.lines).toHaveLength(1);
+  });
+
+  it.each([
+    ["addToCart", () => shop.addToCart("AC-100")],
+    ["removeFromCart", () => shop.removeFromCart("BR-100")],
+    ["clearCart", () => shop.clearCart()],
+  ])("rejects when the cart changes through %s", async (_name, change) => {
+    shop.addToCart("BR-100");
+    const request = shop.requestCheckout();
+    change();
+    await expect(request).rejects.toThrow("The cart changed while waiting for the user's confirmation.");
+    expect(shop.getState().awaitingConfirmation).toBe(false);
+  });
+
+  it("keeps waiting when a cart change is refused", async () => {
+    shop.addToCart("BR-100");
+    const request = shop.requestCheckout();
+    expect(() => shop.addToCart("CF-200")).toThrow("CF-200 is out of stock.");
+    expect(await peek(request)).toBe("pending");
+    expect(shop.getState().awaitingConfirmation).toBe(true);
+  });
+
+  it("rejects an empty cart and a second request while one is waiting", async () => {
+    await expect(shop.requestCheckout()).rejects.toThrow("The cart is empty.");
+    shop.addToCart("BR-100");
+    const first = shop.requestCheckout();
+    await expect(shop.requestCheckout()).rejects.toThrow("A checkout is already waiting for the user's confirmation.");
+    expect(await peek(first)).toBe("pending");
+  });
+
+  it("rejects when the caller aborts, before or during the wait", async () => {
+    shop.addToCart("BR-100");
+    await expect(shop.requestCheckout(AbortSignal.abort())).rejects.toThrow("The checkout request was cancelled.");
+    expect(shop.getState().awaitingConfirmation).toBe(false);
+
+    const controller = new AbortController();
+    const request = shop.requestCheckout(controller.signal);
+    controller.abort();
+    await expect(request).rejects.toThrow("The checkout request was cancelled.");
+    expect(shop.getState().awaitingConfirmation).toBe(false);
+  });
+
+  it("ignores the abort of a request that already settled", async () => {
+    shop.addToCart("BR-100");
+    const controller = new AbortController();
+    const first = shop.requestCheckout(controller.signal);
+    shop.declineCheckout();
+    await expect(first).rejects.toThrow();
+    const second = shop.requestCheckout();
+    controller.abort();
+    expect(await peek(second)).toBe("pending");
+  });
+});
+
+describe("store", () => {
+  it("notifies subscribers on every change until they unsubscribe", () => {
+    const listener = vi.fn();
+    const unsubscribe = shop.subscribe(listener);
+    shop.addToCart("BR-100");
+    shop.clearCart();
+    expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
+    shop.addToCart("BR-100");
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns a new state object per change and a stable one otherwise", () => {
+    const before = shop.getState();
+    expect(shop.getState()).toBe(before);
+    shop.addToCart("BR-100");
+    expect(shop.getState()).not.toBe(before);
+    expect(shop.getServerState().cart.lines).toEqual([]);
+  });
+});

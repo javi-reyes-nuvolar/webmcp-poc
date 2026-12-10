@@ -4,19 +4,31 @@
 // and calls them with executeTool(), exactly as a browser agent would.
 // Lets you try the PoC without any LLM or extension.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "@/app/page.module.css";
 
 type LogEntry = { id: number; tool: string; input: string; output: string; ok: boolean };
 
-const pretty = (raw: unknown) => {
-  if (typeof raw !== "string") return JSON.stringify(raw, null, 2) ?? String(raw);
+// executeTool() resolves with the tool result serialized as a JSON string.
+const parse = (raw: unknown): unknown => {
+  if (typeof raw !== "string") return raw;
   try {
-    return JSON.stringify(JSON.parse(raw), null, 2);
+    return JSON.parse(raw);
   } catch {
     return raw;
   }
 };
+
+const pretty = (value: unknown) => (typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? String(value)));
+
+// Reads the `isError` flag of the result itself, so text that merely mentions
+// "isError" inside a successful result is not mistaken for a failure.
+const isErrorResult = (value: unknown) =>
+  typeof value === "object" && value !== null && (value as { isError?: unknown }).isError === true;
+
+// How long to wait for a late `document.modelContext` (extension or polyfill).
+const DETECT_INTERVAL_MS = 500;
+const DETECT_ATTEMPTS = 20;
 
 export function ToolInspector() {
   const [tools, setTools] = useState<WebMCP.Tool[]>([]);
@@ -24,6 +36,7 @@ export function ToolInspector() {
   const [input, setInput] = useState("{}");
   const [log, setLog] = useState<LogEntry[]>([]);
   const [busy, setBusy] = useState(false);
+  const nextLogId = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,8 +53,14 @@ export function ToolInspector() {
       refresh();
       return true;
     };
-    // The API can show up after hydration (extension or late polyfill).
-    const timer = attach() ? undefined : setInterval(() => attach() && clearInterval(timer), 500);
+    // The API can show up after hydration (extension or late polyfill); stop
+    // looking after 10 s, like use-webmcp-tool does.
+    let attempts = 0;
+    const timer = attach()
+      ? undefined
+      : setInterval(() => {
+          if (attach() || ++attempts >= DETECT_ATTEMPTS) clearInterval(timer);
+        }, DETECT_INTERVAL_MS);
     return () => {
       cancelled = true;
       clearInterval(timer);
@@ -51,6 +70,11 @@ export function ToolInspector() {
 
   const current = tools.find((t) => t.name === selected) ?? tools[0];
 
+  const addLog = (entry: Omit<LogEntry, "id">) => {
+    const id = nextLogId.current++;
+    setLog((entries) => [{ ...entry, id }, ...entries].slice(0, 20));
+  };
+
   async function run() {
     const context = document.modelContext;
     if (!context || !current) return;
@@ -58,21 +82,21 @@ export function ToolInspector() {
     try {
       parsed = JSON.parse(input || "{}");
     } catch {
-      setLog((l) => [{ id: Date.now(), tool: current.name, input, output: "El input no es JSON válido", ok: false }, ...l]);
+      addLog({ tool: current.name, input, output: "El input no es JSON válido", ok: false });
       return;
     }
     setBusy(true);
     let output: string;
     let ok = true;
     try {
-      const raw = await context.executeTool(current, parsed);
-      output = pretty(raw);
-      ok = !output.includes('"isError": true');
+      const result = parse(await context.executeTool(current, parsed));
+      output = pretty(result);
+      ok = !isErrorResult(result);
     } catch (error) {
       output = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
       ok = false;
     }
-    setLog((l) => [{ id: Date.now(), tool: current.name, input, output, ok }, ...l].slice(0, 20));
+    addLog({ tool: current.name, input, output, ok });
     setBusy(false);
   }
 
