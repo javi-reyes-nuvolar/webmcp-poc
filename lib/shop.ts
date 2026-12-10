@@ -146,11 +146,16 @@ export function addToCart(skuInput: unknown, qtyInput?: unknown): Cart {
   return state.cart;
 }
 
-export function removeFromCart(skuInput: unknown): Cart {
+/** Removes `qtyInput` units of a product, or every unit when it is omitted. */
+export function removeFromCart(skuInput: unknown, qtyInput?: unknown): Cart {
   const product = requireSku(skuInput);
-  if (!quantities.has(product.sku)) throw new ShopError(`${product.sku} is not in the cart.`);
+  const current = quantities.get(product.sku);
+  if (current === undefined) throw new ShopError(`${product.sku} is not in the cart.`);
+  const qty = qtyInput === undefined ? current : requireQty(qtyInput);
+  if (qty > current) throw new ShopError(`Only ${current} units of ${product.sku} in the cart.`);
   quantities = new Map(quantities);
-  quantities.delete(product.sku);
+  if (qty === current) quantities.delete(product.sku);
+  else quantities.set(product.sku, current - qty);
   rejectPending(CART_CHANGED);
   commit();
   return state.cart;

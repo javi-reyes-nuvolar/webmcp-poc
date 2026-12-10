@@ -84,8 +84,35 @@ describe("removeFromCart and clearCart", () => {
     expect(shop.removeFromCart("br-100").lines.map((l) => l.sku)).toEqual(["AC-100"]);
   });
 
+  it("removes only `qty` units when given", () => {
+    shop.addToCart("BR-100", 3);
+    const cart = shop.removeFromCart("BR-100", 1);
+    expect(cart.lines).toEqual([
+      { sku: "BR-100", name: "Cafetera de filtro V60", qty: 2, unitPrice: 28, lineTotal: 56 },
+    ]);
+    expect(cart.total).toBe(56);
+  });
+
+  it("drops the line when `qty` equals the units in the cart", () => {
+    shop.addToCart("BR-100", 2);
+    expect(shop.removeFromCart("BR-100", 2).lines).toEqual([]);
+  });
+
+  it("refuses to remove more units than the cart holds", () => {
+    shop.addToCart("BR-100", 2);
+    expect(() => shop.removeFromCart("BR-100", 3)).toThrow("Only 2 units of BR-100 in the cart.");
+    expect(shop.getState().cart.lines[0].qty).toBe(2);
+  });
+
+  it.each(["1", 0, -1, 1.5, 100, null, NaN])("rejects qty %j", (qty) => {
+    shop.addToCart("BR-100", 2);
+    expect(() => shop.removeFromCart("BR-100", qty)).toThrow("`qty` must be an integer between 1 and 99.");
+    expect(shop.getState().cart.lines[0].qty).toBe(2);
+  });
+
   it("rejects a product that is not in the cart", () => {
     expect(() => shop.removeFromCart("BR-100")).toThrow("BR-100 is not in the cart.");
+    expect(() => shop.removeFromCart("BR-100", 1)).toThrow("BR-100 is not in the cart.");
   });
 
   it("empties the cart", () => {
