@@ -1,0 +1,108 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import { PRODUCTS, ShopError, addToCart, checkout, clearCart, getServerState, getState, removeFromCart, subscribe } from "@/lib/shop";
+import { ShopTools } from "./ShopTools";
+import { ToolInspector } from "./ToolInspector";
+import styles from "@/app/page.module.css";
+
+const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+
+export function Shop() {
+  const { cart, lastOrder } = useSyncExternalStore(subscribe, getState, getServerState);
+  const [error, setError] = useState<string | null>(null);
+
+  // UI buttons call the same service functions as the WebMCP tools.
+  const act = (action: () => unknown) => () => {
+    try {
+      action();
+      setError(null);
+    } catch (e) {
+      if (!(e instanceof ShopError)) throw e;
+      setError(e.message);
+    }
+  };
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1>Tostador Demo</h1>
+          <p className={styles.muted}>Prueba de concepto de WebMCP en Next.js</p>
+        </div>
+        <ShopTools cartIsEmpty={cart.lines.length === 0} />
+      </header>
+
+      <main className={styles.columns}>
+        <section className={styles.panel} aria-labelledby="catalog-title">
+          <h2 id="catalog-title">Catálogo</h2>
+          <ul className={styles.products}>
+            {PRODUCTS.map((product) => (
+              <li key={product.sku}>
+                <div>
+                  <strong>{product.name}</strong>
+                  <span className={styles.muted}>
+                    {product.sku} · {product.stock > 0 ? `${product.stock} en stock` : "agotado"}
+                  </span>
+                </div>
+                <span>{eur.format(product.price)}</span>
+                <button type="button" onClick={act(() => addToCart(product.sku, 1))} disabled={product.stock === 0}>
+                  Añadir
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={styles.panel} aria-labelledby="cart-title">
+          <h2 id="cart-title">Carrito</h2>
+          {error && (
+            <p role="alert" className={styles.badgeError}>
+              {error}
+            </p>
+          )}
+          {cart.lines.length === 0 ? (
+            <p className={styles.muted}>Vacío.</p>
+          ) : (
+            <>
+              <ul className={styles.products} data-testid="cart-lines">
+                {cart.lines.map((line) => (
+                  <li key={line.sku}>
+                    <div>
+                      <strong>{line.name}</strong>
+                      <span className={styles.muted}>
+                        {line.qty} × {eur.format(line.unitPrice)}
+                      </span>
+                    </div>
+                    <span>{eur.format(line.lineTotal)}</span>
+                    <button type="button" onClick={act(() => removeFromCart(line.sku))}>
+                      Quitar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className={styles.total}>
+                Total <strong data-testid="cart-total">{eur.format(cart.total)}</strong>
+              </p>
+              <div className={styles.actions}>
+                <button type="button" onClick={act(clearCart)}>
+                  Vaciar
+                </button>
+                <button type="button" className={styles.primary} onClick={act(checkout)}>
+                  Finalizar pedido (demo)
+                </button>
+              </div>
+            </>
+          )}
+          {lastOrder && (
+            <p className={styles.badgeOn} data-testid="last-order">
+              Pedido {lastOrder.orderId} creado · {eur.format(lastOrder.total)} (sin pago real)
+            </p>
+          )}
+        </section>
+
+        <ToolInspector />
+      </main>
+    </div>
+  );
+}
