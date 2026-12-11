@@ -6,8 +6,8 @@
 
 import { useEffect } from "react";
 import { useWebMCP } from "use-webmcp-tool";
-import { applyCoupon, clearCart, getState, removeCoupon, removeFromCart, requestCheckout } from "@/lib/shop";
-import { publishToolSync, setPageToolsMounted, settled, syncKeyOf } from "./toolSync";
+import { applyCoupon, clearCart, removeCoupon, removeFromCart, requestCheckout } from "@/lib/shop";
+import { publishToolSync, setPageToolsMounted, settled, syncKey } from "./toolSync";
 
 type Input = Record<string, unknown>;
 
@@ -85,8 +85,10 @@ export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; ha
   const toolsMatchState =
     [remove, clear, placeOrder, apply].every((tool) => tool.registered === !cartIsEmpty) &&
     unapply.registered === hasCoupon;
+  // Publish the key of the props these tools were rendered with, not of the
+  // store: a tool call may change the store before this effect runs.
   useEffect(() => {
-    publishToolSync(toolsMatchState ? syncKeyOf(getState()) : null);
+    publishToolSync(toolsMatchState ? syncKey(cartIsEmpty, hasCoupon) : null);
   }, [toolsMatchState, cartIsEmpty, hasCoupon]);
 
   return null;
