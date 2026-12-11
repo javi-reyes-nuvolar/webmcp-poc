@@ -12,9 +12,26 @@ import {
   removeFromCart,
   subscribe,
 } from "@/lib/shop";
+import type { Product } from "@/lib/shop";
 import { ShopTools } from "./ShopTools";
 import { ToolInspector } from "./ToolInspector";
 import styles from "@/app/page.module.css";
+
+const ROAST_LABEL = { light: "claro", medium: "medio", dark: "oscuro" } as const;
+
+function ProductDetails({ product }: { product: Product }) {
+  return (
+    <details className={styles.details}>
+      <summary>Detalles</summary>
+      <p>{product.description}</p>
+      {product.origin && <p>Origen: {product.origin}</p>}
+      {product.roast && <p>Tueste: {ROAST_LABEL[product.roast]}</p>}
+      {product.tastingNotes && <p>Notas de cata: {product.tastingNotes.join(", ")}</p>}
+      {product.brewMethods && <p>Métodos: {product.brewMethods.join(", ")}</p>}
+      {product.specs && <p>{product.specs}</p>}
+    </details>
+  );
+}
 
 const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
 
@@ -59,6 +76,7 @@ export function Shop() {
                 <button type="button" onClick={act(() => addToCart(product.sku, 1))} disabled={product.stock === 0}>
                   Añadir
                 </button>
+                <ProductDetails product={product} />
               </li>
             ))}
           </ul>
