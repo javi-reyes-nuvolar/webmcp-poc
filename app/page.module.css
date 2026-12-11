@@ -296,3 +296,26 @@
   background: color-mix(in srgb, #2563eb 16%, transparent);
   margin-bottom: 8px;
 }
+
+.newsletter {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.newsletter input,
+.newsletter select {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.newsletter button {
+  grid-column: 2;
+  justify-self: start;
+}
