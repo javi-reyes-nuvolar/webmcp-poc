@@ -4,11 +4,13 @@ import { useState, useSyncExternalStore } from "react";
 import {
   ShopError,
   addToCart,
+  applyCoupon,
   checkout,
   clearCart,
   declineCheckout,
   getServerState,
   getState,
+  removeCoupon,
   removeFromCart,
   subscribe,
 } from "@/lib/shop";
@@ -62,6 +64,7 @@ const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" 
 export function Shop() {
   const { products, cart, lastOrder, awaitingConfirmation } = useSyncExternalStore(subscribe, getState, getServerState);
   const [error, setError] = useState<string | null>(null);
+  const [couponCode, setCouponCode] = useState("");
 
   // UI buttons call the same service functions as the WebMCP tools.
   const act = (action: () => unknown) => () => {
@@ -104,6 +107,11 @@ export function Shop() {
             {error}
           </p>
         )}
+        {cart.notices.length > 0 && (
+          <p role="status" className={styles.notice}>
+            {cart.notices.join(" ")}
+          </p>
+        )}
         {cart.lines.length === 0 ? (
           <p className={styles.muted}>Vacío.</p>
         ) : (
@@ -124,6 +132,41 @@ export function Shop() {
                 </li>
               ))}
             </ul>
+            <form
+              className={styles.couponForm}
+              onSubmit={(event) => {
+                event.preventDefault();
+                act(() => {
+                  applyCoupon(couponCode);
+                  setCouponCode("");
+                })();
+              }}
+            >
+              <label htmlFor="coupon-code">Cupón</label>
+              <input
+                id="coupon-code"
+                value={couponCode}
+                onChange={(event) => setCouponCode(event.target.value)}
+                autoComplete="off"
+              />
+              <button type="submit">Aplicar</button>
+            </form>
+            {cart.coupon && (
+              <>
+                <p className={styles.total}>
+                  Subtotal <span>{eur.format(cart.subtotal)}</span>
+                </p>
+                <p className={styles.total} data-testid="cart-coupon">
+                  <span>
+                    Cupón <strong>{cart.coupon.code}</strong> · {cart.coupon.description}{" "}
+                    <button type="button" onClick={act(removeCoupon)}>
+                      Quitar
+                    </button>
+                  </span>
+                  <span>−{eur.format(cart.discount)}</span>
+                </p>
+              </>
+            )}
             <p className={styles.total}>
               Total <strong data-testid="cart-total">{eur.format(cart.total)}</strong>
             </p>
@@ -169,7 +212,7 @@ export function Shop() {
         )}
       </section>
 
-      <ShopTools cartIsEmpty={cart.lines.length === 0} />
+      <ShopTools cartIsEmpty={cart.lines.length === 0} hasCoupon={cart.coupon !== null} />
     </main>
   );
 }

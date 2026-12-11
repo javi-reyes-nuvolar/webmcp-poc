@@ -59,9 +59,16 @@ export const CART_SCHEMA = {
   type: "object",
   properties: {
     lines: { type: "array", items: CART_LINE_SCHEMA },
-    total: { type: "number", description: "Amount to pay in EUR" },
+    subtotal: { type: "number" },
+    discount: { type: "number" },
+    coupon: {
+      type: ["object", "null"],
+      properties: { code: { type: "string" }, description: { type: "string" } },
+    },
+    notices: { ...STRINGS, description: "What the latest cart change did on its own, e.g. a coupon dropped" },
+    total: { type: "number", description: "Amount to pay in EUR: subtotal - discount" },
   },
-  required: ["lines", "total"],
+  required: ["lines", "subtotal", "discount", "coupon", "notices", "total"],
 };
 
 export const REVIEWS_SCHEMA = {

@@ -6,12 +6,12 @@
 
 import { useEffect } from "react";
 import { useWebMCP } from "use-webmcp-tool";
-import { clearCart, getState, removeFromCart, requestCheckout } from "@/lib/shop";
+import { applyCoupon, clearCart, getState, removeCoupon, removeFromCart, requestCheckout } from "@/lib/shop";
 import { publishToolSync, setPageToolsMounted, settled, syncKeyOf } from "./toolSync";
 
 type Input = Record<string, unknown>;
 
-export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
+export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; hasCoupon: boolean }) {
   const remove = useWebMCP<Input>({
     name: "remove_from_cart",
     description:
@@ -53,6 +53,28 @@ export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
     execute: async (_input, { signal }) => settled(await requestCheckout(signal)),
   });
 
+  const apply = useWebMCP<Input>({
+    name: "apply_coupon",
+    description:
+      "Applies a discount coupon to the cart, replacing any coupon already applied (one at a time). Returns the updated cart; its `notices` explain any change made on its own, such as a coupon removed later because the cart no longer qualifies.",
+    inputSchema: {
+      type: "object",
+      properties: { code: { type: "string", description: "Coupon code, e.g. BIENVENIDA5. Case does not matter" } },
+      required: ["code"],
+    },
+    annotations: { readOnlyHint: false, consequentialHint: false },
+    enabled: !cartIsEmpty,
+    execute: (input) => settled(applyCoupon(input?.code)),
+  });
+
+  const unapply = useWebMCP<Input>({
+    name: "remove_coupon",
+    description: "Removes the coupon applied to the cart. Returns the updated cart.",
+    annotations: { readOnlyHint: false, consequentialHint: false },
+    enabled: hasCoupon,
+    execute: () => settled(removeCoupon()),
+  });
+
   // Declared before the publishing effect so that, on mount, the page counts
   // as having state-dependent tools before it publishes their state.
   useEffect(() => {
@@ -60,10 +82,12 @@ export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
     return () => setPageToolsMounted(false);
   }, []);
 
-  const toolsMatchState = [remove, clear, placeOrder].every((tool) => tool.registered === !cartIsEmpty);
+  const toolsMatchState =
+    [remove, clear, placeOrder, apply].every((tool) => tool.registered === !cartIsEmpty) &&
+    unapply.registered === hasCoupon;
   useEffect(() => {
     publishToolSync(toolsMatchState ? syncKeyOf(getState()) : null);
-  }, [toolsMatchState, cartIsEmpty]);
+  }, [toolsMatchState, cartIsEmpty, hasCoupon]);
 
   return null;
 }

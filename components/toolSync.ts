@@ -21,7 +21,7 @@ const notify = () => waiters.forEach((waiter) => waiter());
 
 /** The part of the state that decides which state-dependent tools exist. */
 export function syncKeyOf(state: ShopState): string {
-  return String(state.cart.lines.length === 0);
+  return `${state.cart.lines.length === 0}|${state.cart.coupon !== null}`;
 }
 
 /** Called by the component that registers the state-dependent tools, on mount (true) and unmount (false). */
