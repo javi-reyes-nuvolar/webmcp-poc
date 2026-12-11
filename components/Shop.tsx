@@ -14,7 +14,6 @@ import {
 } from "@/lib/shop";
 import { getReviews, type Product } from "@/lib/shop";
 import { ShopTools } from "./ShopTools";
-import { ToolInspector } from "./ToolInspector";
 import styles from "@/app/page.module.css";
 
 const ROAST_LABEL = { light: "claro", medium: "medio", dark: "oscuro" } as const;
@@ -76,111 +75,101 @@ export function Shop() {
   };
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <h1>Tostador Demo</h1>
-          <p className={styles.muted}>Prueba de concepto de WebMCP en Next.js</p>
-        </div>
-        <ShopTools cartIsEmpty={cart.lines.length === 0} />
-      </header>
+    <main className={styles.columns}>
+      <section className={styles.panel} aria-labelledby="catalog-title">
+        <h2 id="catalog-title">Catálogo</h2>
+        <ul className={styles.products}>
+          {products.map((product) => (
+            <li key={product.sku}>
+              <div>
+                <strong>{product.name}</strong>
+                <span className={styles.muted}>
+                  {product.sku} · {product.stock > 0 ? `${product.stock} en stock` : "agotado"}
+                </span>
+              </div>
+              <span>{eur.format(product.price)}</span>
+              <button type="button" onClick={act(() => addToCart(product.sku, 1))} disabled={product.stock === 0}>
+                Añadir
+              </button>
+              <ProductDetails product={product} />
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      <main className={styles.columns}>
-        <section className={styles.panel} aria-labelledby="catalog-title">
-          <h2 id="catalog-title">Catálogo</h2>
-          <ul className={styles.products}>
-            {products.map((product) => (
-              <li key={product.sku}>
-                <div>
-                  <strong>{product.name}</strong>
-                  <span className={styles.muted}>
-                    {product.sku} · {product.stock > 0 ? `${product.stock} en stock` : "agotado"}
-                  </span>
-                </div>
-                <span>{eur.format(product.price)}</span>
-                <button type="button" onClick={act(() => addToCart(product.sku, 1))} disabled={product.stock === 0}>
-                  Añadir
-                </button>
-                <ProductDetails product={product} />
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className={styles.panel} aria-labelledby="cart-title">
-          <h2 id="cart-title">Carrito</h2>
-          {error && (
-            <p role="alert" className={styles.badgeError}>
-              {error}
-            </p>
-          )}
-          {cart.lines.length === 0 ? (
-            <p className={styles.muted}>Vacío.</p>
-          ) : (
-            <>
-              <ul className={styles.products} data-testid="cart-lines">
-                {cart.lines.map((line) => (
-                  <li key={line.sku}>
-                    <div>
-                      <strong>{line.name}</strong>
-                      <span className={styles.muted}>
-                        {line.qty} × {eur.format(line.unitPrice)}
-                      </span>
-                    </div>
-                    <span>{eur.format(line.lineTotal)}</span>
-                    <button type="button" onClick={act(() => removeFromCart(line.sku))}>
-                      Quitar
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <p className={styles.total}>
-                Total <strong data-testid="cart-total">{eur.format(cart.total)}</strong>
-              </p>
-              {awaitingConfirmation ? (
-                // An agent called the checkout tool: nothing is ordered until
-                // the user answers here.
-                <div
-                  role="alertdialog"
-                  aria-labelledby="confirm-title"
-                  aria-describedby="confirm-text"
-                  className={styles.confirm}
-                  data-testid="checkout-confirm"
-                >
-                  <strong id="confirm-title">Un agente quiere finalizar este pedido</strong>
-                  <p id="confirm-text">
-                    Revisa las líneas y el total ({eur.format(cart.total)}). No se crea ningún pedido hasta que confirmes.
-                  </p>
-                  <div className={styles.actions}>
-                    <button type="button" onClick={act(declineCheckout)}>
-                      Rechazar
-                    </button>
-                    <button type="button" className={styles.primary} onClick={act(checkout)} autoFocus>
-                      Confirmar pedido
-                    </button>
+      <section className={styles.panel} aria-labelledby="cart-title">
+        <h2 id="cart-title">Carrito</h2>
+        {error && (
+          <p role="alert" className={styles.badgeError}>
+            {error}
+          </p>
+        )}
+        {cart.lines.length === 0 ? (
+          <p className={styles.muted}>Vacío.</p>
+        ) : (
+          <>
+            <ul className={styles.products} data-testid="cart-lines">
+              {cart.lines.map((line) => (
+                <li key={line.sku}>
+                  <div>
+                    <strong>{line.name}</strong>
+                    <span className={styles.muted}>
+                      {line.qty} × {eur.format(line.unitPrice)}
+                    </span>
                   </div>
-                </div>
-              ) : (
-                <div className={styles.actions}>
-                  <button type="button" onClick={act(clearCart)}>
-                    Vaciar
+                  <span>{eur.format(line.lineTotal)}</span>
+                  <button type="button" onClick={act(() => removeFromCart(line.sku))}>
+                    Quitar
                   </button>
-                  <button type="button" className={styles.primary} onClick={act(checkout)}>
-                    Finalizar pedido (demo)
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-          {lastOrder && (
-            <p className={styles.badgeOn} data-testid="last-order">
-              Pedido {lastOrder.orderId} creado · {eur.format(lastOrder.total)} (sin pago real)
+                </li>
+              ))}
+            </ul>
+            <p className={styles.total}>
+              Total <strong data-testid="cart-total">{eur.format(cart.total)}</strong>
             </p>
-          )}
-        </section>
+            {awaitingConfirmation ? (
+              // An agent called the checkout tool: nothing is ordered until
+              // the user answers here.
+              <div
+                role="alertdialog"
+                aria-labelledby="confirm-title"
+                aria-describedby="confirm-text"
+                className={styles.confirm}
+                data-testid="checkout-confirm"
+              >
+                <strong id="confirm-title">Un agente quiere finalizar este pedido</strong>
+                <p id="confirm-text">
+                  Revisa las líneas y el total ({eur.format(cart.total)}). No se crea ningún pedido hasta que confirmes.
+                </p>
+                <div className={styles.actions}>
+                  <button type="button" onClick={act(declineCheckout)}>
+                    Rechazar
+                  </button>
+                  <button type="button" className={styles.primary} onClick={act(checkout)} autoFocus>
+                    Confirmar pedido
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className={styles.actions}>
+                <button type="button" onClick={act(clearCart)}>
+                  Vaciar
+                </button>
+                <button type="button" className={styles.primary} onClick={act(checkout)}>
+                  Finalizar pedido (demo)
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        {lastOrder && (
+          <p className={styles.badgeOn} data-testid="last-order">
+            Pedido {lastOrder.orderId} creado · {eur.format(lastOrder.total)} (sin pago real)
+          </p>
+        )}
+      </section>
 
-        <ToolInspector />
-      </main>
-    </div>
+      <ShopTools cartIsEmpty={cart.lines.length === 0} />
+    </main>
   );
 }

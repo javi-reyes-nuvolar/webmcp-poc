@@ -87,3 +87,45 @@ export const REVIEWS_SCHEMA = {
   },
   required: ["sku", "averageRating", "count", "reviews"],
 };
+
+const ORDER_STATUS = {
+  type: "string",
+  enum: ["confirmed", "preparing", "shipped"],
+  description: "Demo fulfilment: confirmed, then preparing after 30 s, shipped after 90 s",
+} as const;
+
+export const ORDER_SCHEMA = {
+  type: "object",
+  properties: {
+    orderId: { type: "string" },
+    createdAt: { type: "integer", description: "Epoch milliseconds" },
+    status: ORDER_STATUS,
+    lines: { type: "array", items: CART_LINE_SCHEMA },
+    subtotal: { type: "number" },
+    discount: { type: "number" },
+    coupon: { type: ["string", "null"] },
+    total: { type: "number", description: "Amount paid in EUR" },
+  },
+  required: ["orderId", "createdAt", "status", "lines", "subtotal", "discount", "coupon", "total"],
+};
+
+export const ORDER_LIST_SCHEMA = {
+  type: "object",
+  properties: {
+    orders: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          orderId: { type: "string" },
+          createdAt: { type: "integer" },
+          total: { type: "number" },
+          status: ORDER_STATUS,
+          lineCount: { type: "integer" },
+        },
+        required: ["orderId", "createdAt", "total", "status", "lineCount"],
+      },
+    },
+  },
+  required: ["orders"],
+};

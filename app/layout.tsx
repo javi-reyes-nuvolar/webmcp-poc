@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
+import { GlobalTools } from "@/components/GlobalTools";
+import { ToolInspector } from "@/components/ToolInspector";
 import "./globals.css";
+import styles from "./page.module.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,7 +24,25 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body>{children}</body>
+      <body>
+        <div className={styles.page}>
+          <header className={styles.header}>
+            <div>
+              <h1>Tostador Demo</h1>
+              <p className={styles.muted}>Prueba de concepto de WebMCP en Next.js</p>
+            </div>
+            <nav aria-label="Secciones" className={styles.nav}>
+              <Link href="/">Tienda</Link>
+              <Link href="/pedidos">Mis pedidos</Link>
+            </nav>
+            <GlobalTools />
+          </header>
+          {children}
+          <div className={styles.inspector}>
+            <ToolInspector />
+          </div>
+        </div>
+      </body>
     </html>
   );
 }
