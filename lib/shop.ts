@@ -3,13 +3,9 @@
 // exactly one place. Inputs are typed `unknown` on purpose: WebMCP does not
 // enforce `inputSchema`, so an agent can send anything.
 
-export type Product = {
-  sku: string;
-  name: string;
-  category: "grinder" | "brewer" | "coffee" | "accessory";
-  price: number;
-  stock: number;
-};
+import { CATALOG, CATEGORIES, type Category, type Product, type ProductSummary } from "./catalog";
+
+export type { Category, Product, ProductSummary, Roast } from "./catalog";
 
 export type CartLine = { sku: string; name: string; qty: number; unitPrice: number; lineTotal: number };
 export type Cart = { lines: CartLine[]; total: number };
@@ -22,19 +18,6 @@ export type ShopState = {
   /** True while an agent's checkout request waits for the user's answer. */
   awaitingConfirmation: boolean;
 };
-
-const CATALOG: readonly Product[] = [
-  { sku: "GR-100", name: "Molinillo manual Kōno", category: "grinder", price: 89, stock: 5 },
-  { sku: "GR-200", name: "Molinillo eléctrico Atlas", category: "grinder", price: 249, stock: 2 },
-  { sku: "BR-100", name: "Cafetera de filtro V60", category: "brewer", price: 28, stock: 12 },
-  { sku: "BR-200", name: "Prensa francesa 1 L", category: "brewer", price: 39, stock: 7 },
-  { sku: "CF-100", name: "Café Etiopía Guji 250 g", category: "coffee", price: 14.5, stock: 20 },
-  { sku: "CF-200", name: "Café Colombia Huila 250 g", category: "coffee", price: 12.9, stock: 0 },
-  { sku: "AC-100", name: "Báscula con temporizador", category: "accessory", price: 45, stock: 4 },
-  { sku: "AC-200", name: "Filtros de papel (100 uds)", category: "accessory", price: 7.5, stock: 30 },
-];
-
-const CATEGORIES = ["grinder", "brewer", "coffee", "accessory"] as const;
 
 export class ShopError extends Error {}
 
@@ -107,22 +90,36 @@ export const getServerState = () => INITIAL_STATE;
 
 // --- actions ---------------------------------------------------------------
 
-export function searchProducts(input: { query?: unknown; category?: unknown; maxPrice?: unknown } = {}): Product[] {
+export function searchProducts(input: { query?: unknown; category?: unknown; maxPrice?: unknown } = {}): ProductSummary[] {
   const { query, category, maxPrice } = input;
   if (query !== undefined && typeof query !== "string") throw new ShopError("`query` must be a string.");
-  if (category !== undefined && !CATEGORIES.includes(category as Product["category"])) {
+  if (category !== undefined && !CATEGORIES.includes(category as Category)) {
     throw new ShopError(`\`category\` must be one of: ${CATEGORIES.join(", ")}.`);
   }
   if (maxPrice !== undefined && (typeof maxPrice !== "number" || !Number.isFinite(maxPrice) || maxPrice < 0)) {
     throw new ShopError("`maxPrice` must be a non-negative number.");
   }
   const needle = query?.trim().toLowerCase();
-  return products.filter(
-    (p) =>
-      (!needle || p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle)) &&
-      (!category || p.category === category) &&
-      (maxPrice === undefined || p.price <= maxPrice),
-  );
+  return products
+    .filter(
+      (p) =>
+        (!needle || p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle)) &&
+        (!category || p.category === category) &&
+        (maxPrice === undefined || p.price <= maxPrice),
+    )
+    .map(({ sku, name, category, price, stock, roast }) => ({
+      sku,
+      name,
+      category,
+      price,
+      stock,
+      ...(roast ? { roast } : {}),
+    }));
+}
+
+/** Full details of one product, with its live stock. */
+export function getProduct(skuInput: unknown): Product {
+  return requireSku(skuInput);
 }
 
 // Every cart change below rejects a waiting checkout request: the user must

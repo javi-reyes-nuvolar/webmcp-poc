@@ -1,0 +1,65 @@
+// Result shape and JSON schemas for tools that declare an `outputSchema`.
+//
+// use-webmcp-tool wraps whatever `execute` returns into an MCP-style
+// `{ content: [...] }` result, and passes through any object that already has
+// a `content` array. Tools with an `outputSchema` return both forms: the JSON
+// text for agents that only read text, and `structuredContent` for those that
+// understand the schema. Chrome's 1.5 KB output budget applies to the data.
+
+export function structured<T extends object>(value: T): {
+  content: { type: "text"; text: string }[];
+  structuredContent: T;
+} {
+  return { content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value };
+}
+
+const CATEGORY = { type: "string", enum: ["grinder", "brewer", "coffee", "accessory"] } as const;
+const ROAST = { type: "string", enum: ["light", "medium", "dark"] } as const;
+const STRINGS = { type: "array", items: { type: "string" } } as const;
+
+export const PRODUCT_SUMMARY_SCHEMA = {
+  type: "object",
+  properties: {
+    sku: { type: "string" },
+    name: { type: "string" },
+    category: CATEGORY,
+    price: { type: "number", description: "Unit price in EUR" },
+    stock: { type: "integer" },
+    roast: ROAST,
+  },
+  required: ["sku", "name", "category", "price", "stock"],
+};
+
+export const PRODUCT_SCHEMA = {
+  type: "object",
+  properties: {
+    ...PRODUCT_SUMMARY_SCHEMA.properties,
+    description: { type: "string" },
+    origin: { type: "string" },
+    tastingNotes: STRINGS,
+    brewMethods: STRINGS,
+    specs: { type: "string" },
+  },
+  required: ["sku", "name", "category", "price", "stock", "description"],
+};
+
+const CART_LINE_SCHEMA = {
+  type: "object",
+  properties: {
+    sku: { type: "string" },
+    name: { type: "string" },
+    qty: { type: "integer" },
+    unitPrice: { type: "number" },
+    lineTotal: { type: "number" },
+  },
+  required: ["sku", "name", "qty", "unitPrice", "lineTotal"],
+};
+
+export const CART_SCHEMA = {
+  type: "object",
+  properties: {
+    lines: { type: "array", items: CART_LINE_SCHEMA },
+    total: { type: "number", description: "Amount to pay in EUR" },
+  },
+  required: ["lines", "total"],
+};

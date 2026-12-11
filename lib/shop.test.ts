@@ -12,8 +12,8 @@ const stockOf = (sku: string) => shop.getState().products.find((p) => p.sku === 
 
 describe("searchProducts", () => {
   it("lists the whole catalog with no filters", () => {
-    expect(shop.searchProducts()).toHaveLength(8);
-    expect(shop.searchProducts({})).toHaveLength(8);
+    expect(shop.searchProducts()).toHaveLength(9);
+    expect(shop.searchProducts({})).toHaveLength(9);
   });
 
   it("matches name or SKU, ignoring case and surrounding spaces", () => {
@@ -34,6 +34,64 @@ describe("searchProducts", () => {
     [{ maxPrice: Infinity }, "`maxPrice` must be a non-negative number."],
   ])("rejects %j", (input, message) => {
     expect(() => shop.searchProducts(input)).toThrow(new shop.ShopError(message));
+  });
+});
+
+describe("searchProducts summary", () => {
+  it("returns the short shape, with roast for coffee only", () => {
+    for (const p of shop.searchProducts()) {
+      const keys = ["sku", "name", "category", "price", "stock", ...(p.category === "coffee" ? ["roast"] : [])];
+      expect(Object.keys(p).sort()).toEqual(keys.sort());
+    }
+  });
+
+  it("stays under the 1.5 KB output budget", () => {
+    expect(JSON.stringify(shop.searchProducts()).length).toBeLessThan(1500);
+  });
+});
+
+describe("getProduct", () => {
+  it("normalizes the SKU and returns the details", () => {
+    const product = shop.getProduct(" cf-200 ");
+    expect(product.sku).toBe("CF-200");
+    expect(product.roast).toBe("medium");
+    expect(product.tastingNotes?.length).toBeGreaterThan(0);
+  });
+
+  it("includes the dark-roast Brasil Cerrado", () => {
+    expect(shop.getProduct("CF-300")).toMatchObject({
+      name: "Café Brasil Cerrado 250 g",
+      category: "coffee",
+      price: 11.9,
+      stock: 15,
+      roast: "dark",
+    });
+  });
+
+  it("has details for every product", () => {
+    for (const { sku } of shop.searchProducts()) {
+      const p = shop.getProduct(sku);
+      expect(p.description).toBeTruthy();
+      if (p.category === "coffee") {
+        expect(p.origin).toBeTruthy();
+        expect(p.roast).toBeTruthy();
+        expect(p.tastingNotes?.length).toBeGreaterThan(0);
+      } else {
+        expect(p.specs).toBeTruthy();
+      }
+    }
+  });
+
+  it("rejects an unknown SKU", () => {
+    expect(() => shop.getProduct("XX-1")).toThrow(
+      new shop.ShopError('Unknown SKU "XX-1". Call search_products to list valid SKUs.'),
+    );
+  });
+
+  it("reflects live stock after an order", () => {
+    shop.addToCart("BR-100", 2);
+    shop.checkout();
+    expect(shop.getProduct("BR-100").stock).toBe(10);
   });
 });
 

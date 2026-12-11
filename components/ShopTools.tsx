@@ -7,7 +7,8 @@
 
 import { useEffect } from "react";
 import { useWebMCP } from "use-webmcp-tool";
-import { addToCart, clearCart, getState, removeFromCart, requestCheckout, searchProducts } from "@/lib/shop";
+import { addToCart, clearCart, getProduct, getState, removeFromCart, requestCheckout, searchProducts } from "@/lib/shop";
+import { CART_SCHEMA, PRODUCT_SCHEMA, PRODUCT_SUMMARY_SCHEMA, structured } from "./toolResult";
 import styles from "@/app/page.module.css";
 
 type Input = Record<string, unknown>;
@@ -45,11 +46,17 @@ function settled<T>(result: T): Promise<T> {
   });
 }
 
+const SEARCH_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: { products: { type: "array", items: PRODUCT_SUMMARY_SCHEMA } },
+  required: ["products"],
+};
+
 export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
   const search = useWebMCP<Input>({
     name: "search_products",
     description:
-      "Search the shop catalog. Returns SKU, name, category, price in EUR and stock. Call with no arguments to list everything.",
+      "Search the shop catalog. Returns SKU, name, category, price in EUR, stock and, for coffee, roast. Call with no arguments to list everything; use get_product for details.",
     inputSchema: {
       type: "object",
       properties: {
@@ -58,15 +65,31 @@ export function ShopTools({ cartIsEmpty }: { cartIsEmpty: boolean }) {
         maxPrice: { type: "number", description: "Maximum unit price in EUR" },
       },
     },
+    outputSchema: SEARCH_OUTPUT_SCHEMA,
     annotations: { readOnlyHint: true },
-    execute: (input) => ({ products: searchProducts(input ?? {}) }),
+    execute: (input) => structured({ products: searchProducts(input ?? {}) }),
+  });
+
+  useWebMCP<Input>({
+    name: "get_product",
+    description:
+      "Returns the full details of one product: description, price, stock and, for coffee, origin, roast, tasting notes and suitable brew methods.",
+    inputSchema: {
+      type: "object",
+      properties: { sku: { type: "string", description: "Product SKU, e.g. CF-300" } },
+      required: ["sku"],
+    },
+    outputSchema: PRODUCT_SCHEMA,
+    annotations: { readOnlyHint: true },
+    execute: (input) => structured(getProduct(input?.sku)),
   });
 
   useWebMCP<Input>({
     name: "get_cart",
     description: "Returns the lines and total (EUR) of the user's current shopping cart.",
+    outputSchema: CART_SCHEMA,
     annotations: { readOnlyHint: true },
-    execute: () => getState().cart,
+    execute: () => structured(getState().cart),
   });
 
   useWebMCP<Input>({

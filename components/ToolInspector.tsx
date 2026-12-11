@@ -139,6 +139,12 @@ export function ToolInspector() {
                   <pre>{JSON.stringify(current.inputSchema, null, 2)}</pre>
                 </details>
               )}
+              {current.outputSchema && (
+                <details>
+                  <summary>outputSchema</summary>
+                  <pre>{JSON.stringify(current.outputSchema, null, 2)}</pre>
+                </details>
+              )}
               <label htmlFor="tool-input">Input (JSON)</label>
               <textarea id="tool-input" rows={3} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
               <button type="button" className={styles.primary} onClick={run} disabled={busy}>
