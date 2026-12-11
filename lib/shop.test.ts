@@ -228,7 +228,7 @@ describe("removeFromCart and clearCart", () => {
 
   it("empties the cart", () => {
     shop.addToCart("BR-100");
-    expect(shop.clearCart()).toEqual({ lines: [], total: 0 });
+    expect(shop.clearCart()).toEqual({ lines: [], subtotal: 0, discount: 0, coupon: null, notices: [], total: 0 });
   });
 });
 
@@ -314,6 +314,97 @@ describe("order history", () => {
 
   it("lists no orders before the first one", () => {
     expect(shop.listOrders()).toEqual([]);
+  });
+});
+
+describe("coupons", () => {
+  const T0 = new Date("2026-12-11T10:00:00Z").getTime();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("refuses a coupon on an empty cart", () => {
+    expect(() => shop.applyCoupon("CAFE10")).toThrow(new shop.ShopError("The cart is empty."));
+  });
+
+  it("applies a fixed discount above the minimum", () => {
+    shop.addToCart("BR-100", 2);
+    expect(shop.applyCoupon("bienvenida5")).toMatchObject({
+      subtotal: 56,
+      discount: 5,
+      total: 51,
+      coupon: { code: "BIENVENIDA5" },
+      notices: [],
+    });
+  });
+
+  it("reports expired and unmet coupons without applying them", () => {
+    shop.addToCart("AC-200");
+    expect(() => shop.applyCoupon("VERANO25")).toThrow("Coupon VERANO25 expired on 2026-09-30.");
+    expect(() => shop.applyCoupon("BIENVENIDA5")).toThrow(
+      "BIENVENIDA5 needs a subtotal of at least 30 €; the cart has 7.50 €. Add 22.50 € more.",
+    );
+    expect(shop.getState().cart.coupon).toBeNull();
+  });
+
+  it("replaces the coupon and says so", () => {
+    shop.addToCart("CF-100", 3);
+    shop.applyCoupon("BIENVENIDA5");
+    const cart = shop.applyCoupon("CAFE10");
+    expect(cart.coupon?.code).toBe("CAFE10");
+    expect(cart.discount).toBe(4.35);
+    expect(cart.total).toBe(39.15);
+    expect(cart.notices).toEqual(["Coupon CAFE10 replaced BIENVENIDA5."]);
+  });
+
+  it("drops a coffee coupon when the coffee leaves the cart", () => {
+    shop.addToCart("CF-100");
+    shop.addToCart("BR-100");
+    shop.applyCoupon("CAFE10");
+    const cart = shop.removeFromCart("CF-100");
+    expect(cart.coupon).toBeNull();
+    expect(cart.discount).toBe(0);
+    expect(cart.total).toBe(28);
+    expect(cart.notices).toEqual(["Coupon CAFE10 was removed: the cart has no coffee."]);
+  });
+
+  it("drops a minimum-subtotal coupon below the minimum, and clears notices on the next change", () => {
+    shop.addToCart("BR-100", 2);
+    shop.applyCoupon("BIENVENIDA5");
+    expect(shop.removeFromCart("BR-100", 1).notices).toEqual([
+      "Coupon BIENVENIDA5 was removed: the subtotal is below 30 €.",
+    ]);
+    expect(shop.addToCart("AC-200").notices).toEqual([]);
+  });
+
+  it("removes the coupon on request", () => {
+    shop.addToCart("BR-100", 2);
+    shop.applyCoupon("BIENVENIDA5");
+    expect(shop.removeCoupon()).toMatchObject({ coupon: null, discount: 0, total: 56 });
+    expect(() => shop.removeCoupon()).toThrow(new shop.ShopError("No coupon is applied."));
+  });
+
+  it.each([
+    ["applyCoupon", () => shop.applyCoupon("BIENVENIDA5")],
+    ["removeCoupon", () => shop.removeCoupon()],
+  ])("%s rejects a waiting checkout", async (_name, change) => {
+    shop.addToCart("BR-100", 2);
+    if (_name === "removeCoupon") shop.applyCoupon("BIENVENIDA5");
+    const pending = shop.requestCheckout();
+    change();
+    await expect(pending).rejects.toThrow("The cart changed while waiting for the user's confirmation.");
+  });
+
+  it("records the discount on the order and clears the coupon", () => {
+    shop.addToCart("BR-100", 2);
+    shop.applyCoupon("BIENVENIDA5");
+    const order = shop.checkout();
+    expect(order).toMatchObject({ subtotal: 56, discount: 5, coupon: "BIENVENIDA5", total: 51 });
+    expect(shop.getState().cart.coupon).toBeNull();
   });
 });
 
