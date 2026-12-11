@@ -12,11 +12,26 @@ export type { Review } from "./reviews";
 
 export type CartLine = { sku: string; name: string; qty: number; unitPrice: number; lineTotal: number };
 export type Cart = { lines: CartLine[]; total: number };
-export type Order = { orderId: string; lines: CartLine[]; total: number };
+export type Order = {
+  orderId: string;
+  /** Epoch milliseconds. */
+  createdAt: number;
+  lines: CartLine[];
+  subtotal: number;
+  discount: number;
+  /** Code of the coupon used, if any. */
+  coupon: string | null;
+  total: number;
+};
+export type OrderStatus = "confirmed" | "preparing" | "shipped";
+export type OrderView = Order & { status: OrderStatus };
 export type ShopState = {
   /** Catalog with live stock: it goes down when an order is placed. */
   products: readonly Product[];
   cart: Cart;
+  /** Every order placed in this tab, newest first. */
+  orders: readonly Order[];
+  /** Same as `orders[0] ?? null`. */
   lastOrder: Order | null;
   /** True while an agent's checkout request waits for the user's answer. */
   awaitingConfirmation: boolean;
@@ -27,11 +42,18 @@ export class ShopError extends Error {}
 type PendingCheckout = { resolve: (order: Order) => void; reject: (error: ShopError) => void };
 
 const EMPTY_CART: Cart = { lines: [], total: 0 };
-const INITIAL_STATE: ShopState = { products: CATALOG, cart: EMPTY_CART, lastOrder: null, awaitingConfirmation: false };
+const INITIAL_STATE: ShopState = {
+  products: CATALOG,
+  cart: EMPTY_CART,
+  orders: [],
+  lastOrder: null,
+  awaitingConfirmation: false,
+};
 
 let products: readonly Product[] = CATALOG;
 let quantities = new Map<string, number>();
 let pending: PendingCheckout | null = null;
+let orders: readonly Order[] = [];
 let state: ShopState = INITIAL_STATE;
 let orderCounter = 0;
 const listeners = new Set<() => void>();
@@ -47,11 +69,12 @@ function buildCart(): Cart {
   return { lines, total: round(lines.reduce((sum, l) => sum + l.lineTotal, 0)) };
 }
 
-function commit(lastOrder: Order | null = state.lastOrder) {
+function commit() {
   state = {
     products,
     cart: quantities.size ? buildCart() : EMPTY_CART,
-    lastOrder,
+    orders,
+    lastOrder: orders[0] ?? null,
     awaitingConfirmation: pending !== null,
   };
   listeners.forEach((listener) => listener());
@@ -195,12 +218,21 @@ export function clearCart(): Cart {
 export function checkout(): Order {
   if (!quantities.size) throw new ShopError("The cart is empty.");
   const { lines, total } = state.cart;
-  const order: Order = { orderId: `DEMO-${String(++orderCounter).padStart(4, "0")}`, lines, total };
+  const order: Order = {
+    orderId: `DEMO-${String(++orderCounter).padStart(4, "0")}`,
+    createdAt: Date.now(),
+    lines,
+    subtotal: total,
+    discount: 0,
+    coupon: null,
+    total,
+  };
+  orders = [order, ...orders];
   products = products.map((p) => (quantities.has(p.sku) ? { ...p, stock: p.stock - quantities.get(p.sku)! } : p));
   quantities = new Map();
   const confirmed = pending;
   pending = null;
-  commit(order);
+  commit();
   confirmed?.resolve(order);
   return order;
 }
@@ -236,4 +268,31 @@ export function declineCheckout() {
   if (!pending) return;
   rejectPending("The user declined the order. Do not call checkout again unless the user asks for it.");
   commit();
+}
+
+// --- orders ------------------------------------------------------------------
+
+/** Demo fulfilment: the status follows from the time since the order was placed. */
+export function orderStatus(createdAt: number, now: number): OrderStatus {
+  const elapsed = now - createdAt;
+  if (elapsed < 30_000) return "confirmed";
+  if (elapsed < 90_000) return "preparing";
+  return "shipped";
+}
+
+const withStatus = (order: Order, now: number): OrderView => ({ ...order, status: orderStatus(order.createdAt, now) });
+
+export function listOrders(): OrderView[] {
+  const now = Date.now();
+  return orders.map((order) => withStatus(order, now));
+}
+
+export function getOrder(orderIdInput: unknown): OrderView {
+  if (typeof orderIdInput !== "string" || !orderIdInput.trim()) {
+    throw new ShopError("`orderId` must be a non-empty string.");
+  }
+  const orderId = orderIdInput.trim().toUpperCase();
+  const order = orders.find((o) => o.orderId === orderId);
+  if (!order) throw new ShopError(`Unknown order "${orderIdInput}". Call list_orders to see the user's orders.`);
+  return withStatus(order, Date.now());
 }
