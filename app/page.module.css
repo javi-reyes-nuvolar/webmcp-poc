@@ -72,6 +72,23 @@
   margin-top: 4px;
 }
 
+.products .reviews {
+  display: block;
+  margin-top: 8px;
+}
+
+.reviews ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.products .reviews li {
+  display: block;
+}
+
 .products li div {
   display: flex;
   flex-direction: column;

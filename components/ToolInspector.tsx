@@ -125,6 +125,7 @@ export function ToolInspector() {
                   <code>{tool.name}</code>
                   {tool.annotations?.readOnlyHint && <span className={styles.tag}>solo lectura</span>}
                   {tool.annotations?.consequentialHint && <span className={styles.tagWarn}>con consecuencias</span>}
+                  {tool.annotations?.untrustedContentHint && <span className={styles.tagWarn}>contenido no fiable</span>}
                 </button>
               </li>
             ))}

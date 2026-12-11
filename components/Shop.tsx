@@ -12,7 +12,7 @@ import {
   removeFromCart,
   subscribe,
 } from "@/lib/shop";
-import type { Product } from "@/lib/shop";
+import { getReviews, type Product } from "@/lib/shop";
 import { ShopTools } from "./ShopTools";
 import { ToolInspector } from "./ToolInspector";
 import styles from "@/app/page.module.css";
@@ -29,7 +29,32 @@ function ProductDetails({ product }: { product: Product }) {
       {product.tastingNotes && <p>Notas de cata: {product.tastingNotes.join(", ")}</p>}
       {product.brewMethods && <p>Métodos: {product.brewMethods.join(", ")}</p>}
       {product.specs && <p>{product.specs}</p>}
+      <Reviews sku={product.sku} />
     </details>
+  );
+}
+
+// Reviews are static data, so reading them during render is safe. React
+// escapes the text, which is written by customers.
+function Reviews({ sku }: { sku: string }) {
+  const { averageRating, count, reviews } = getReviews(sku);
+  return (
+    <div className={styles.reviews}>
+      <strong>
+        Reseñas · {averageRating} ★ ({count})
+      </strong>
+      <ul>
+        {reviews.map((review) => (
+          <li key={review.id}>
+            <span aria-label={`${review.rating} de 5 estrellas`}>{"★".repeat(review.rating)}</span>{" "}
+            <span className={styles.muted}>
+              {review.author} · {review.date}
+            </span>
+            <p>{review.text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
