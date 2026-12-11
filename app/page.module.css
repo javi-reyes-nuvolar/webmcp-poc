@@ -234,3 +234,40 @@
 .logError pre {
   background: color-mix(in srgb, #dc2626 14%, transparent);
 }
+
+.nav {
+  display: flex;
+  gap: 16px;
+}
+
+.nav a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inspector {
+  margin-top: 16px;
+}
+
+.orders {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.orders > li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.orders ul {
+  padding-left: 18px;
+}
+
+.orderHead {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
