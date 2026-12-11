@@ -5,6 +5,7 @@
 // navigates here. Every `execute` delegates to lib/shop.ts.
 
 import { useWebMCP } from "use-webmcp-tool";
+import { traced } from "./traced";
 import { getOrder, listOrders } from "@/lib/shop";
 import { ORDER_LIST_SCHEMA, ORDER_SCHEMA, structured } from "./toolResult";
 
@@ -17,7 +18,7 @@ export function OrderTools() {
       "Lists the orders the user placed in this session, newest first, with ID, date, total, status and number of lines. Use get_order_status for the full order.",
     outputSchema: ORDER_LIST_SCHEMA,
     annotations: { readOnlyHint: true },
-    execute: () =>
+    execute: traced("list_orders", () =>
       structured({
         orders: listOrders().map(({ orderId, createdAt, total, status, lines }) => ({
           orderId,
@@ -26,7 +27,7 @@ export function OrderTools() {
           status,
           lineCount: lines.length,
         })),
-      }),
+      })),
   });
 
   useWebMCP<Input>({
@@ -39,7 +40,7 @@ export function OrderTools() {
     },
     outputSchema: ORDER_SCHEMA,
     annotations: { readOnlyHint: true },
-    execute: (input) => structured(getOrder(input?.orderId)),
+    execute: traced("get_order_status", (input) => structured(getOrder(input?.orderId))),
   });
 
   return null;
