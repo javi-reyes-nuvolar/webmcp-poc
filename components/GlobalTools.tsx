@@ -8,11 +8,12 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useWebMCP } from "use-webmcp-tool";
+import { traced } from "./traced";
 import { addToCart, getProduct, getReviews, getState, searchProducts } from "@/lib/shop";
 import { CART_SCHEMA, PRODUCT_SCHEMA, PRODUCT_SUMMARY_SCHEMA, REVIEWS_SCHEMA, structured } from "./toolResult";
 import { requirePage } from "./pages";
 import { settled } from "./toolSync";
-import styles from "@/app/page.module.css";
+import styles from "./agent.module.css";
 
 type Input = Record<string, unknown>;
 
@@ -46,7 +47,9 @@ export function GlobalTools() {
       required: ["page"],
     },
     annotations: { readOnlyHint: false, consequentialHint: false },
-    execute: (input) => {
+    // The refs are read only when the tool runs, never during render.
+    // eslint-disable-next-line react-hooks/refs
+    execute: traced("open_page", (input) => {
       const path = requirePage(input?.page);
       if (currentPath.current === path) return `Already on ${path}.`;
       return new Promise<string>((resolve) => {
@@ -63,7 +66,7 @@ export function GlobalTools() {
         navigationWaiters.current.add(waiter);
         router.push(path);
       });
-    },
+    }),
   });
 
   const search = useWebMCP<Input>({
@@ -80,7 +83,7 @@ export function GlobalTools() {
     },
     outputSchema: SEARCH_OUTPUT_SCHEMA,
     annotations: { readOnlyHint: true },
-    execute: (input) => structured({ products: searchProducts(input ?? {}) }),
+    execute: traced("search_products", (input) => structured({ products: searchProducts(input ?? {}) })),
   });
 
   useWebMCP<Input>({
@@ -94,7 +97,7 @@ export function GlobalTools() {
     },
     outputSchema: PRODUCT_SCHEMA,
     annotations: { readOnlyHint: true },
-    execute: (input) => structured(getProduct(input?.sku)),
+    execute: traced("get_product", (input) => structured(getProduct(input?.sku))),
   });
 
   // Reviews are third-party text: untrustedContentHint asks the agent to treat
@@ -113,7 +116,7 @@ export function GlobalTools() {
     },
     outputSchema: REVIEWS_SCHEMA,
     annotations: { readOnlyHint: true, untrustedContentHint: true },
-    execute: (input) => structured(getReviews(input?.sku, input?.limit)),
+    execute: traced("get_reviews", (input) => structured(getReviews(input?.sku, input?.limit))),
   });
 
   useWebMCP<Input>({
@@ -121,7 +124,7 @@ export function GlobalTools() {
     description: "Returns the lines and total (EUR) of the user's current shopping cart.",
     outputSchema: CART_SCHEMA,
     annotations: { readOnlyHint: true },
-    execute: () => structured(getState().cart),
+    execute: traced("get_cart", () => structured(getState().cart)),
   });
 
   useWebMCP<Input>({
@@ -136,10 +139,10 @@ export function GlobalTools() {
       required: ["sku"],
     },
     annotations: { readOnlyHint: false, consequentialHint: false },
-    execute: (input) => settled(addToCart(input?.sku, input?.qty)),
+    execute: traced("add_to_cart", (input) => settled(addToCart(input?.sku, input?.qty))),
   });
 
-  if (search.error) return <p className={styles.badgeError}>WebMCP: {search.error.message}</p>;
-  if (!search.supported) return <p className={styles.badgeOff}>WebMCP no disponible en este navegador</p>;
-  return <p className={styles.badgeOn}>{search.registered ? "WebMCP activo" : "Registrando herramientas…"}</p>;
+  if (search.error) return <p className={styles.statusError}>WebMCP: {search.error.message}</p>;
+  if (!search.supported) return <p className={styles.statusOff}>WebMCP no disponible en este navegador</p>;
+  return <p className={styles.statusOn}>{search.registered ? "WebMCP activo" : "Registrando herramientas…"}</p>;
 }

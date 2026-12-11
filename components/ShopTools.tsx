@@ -6,6 +6,7 @@
 
 import { useEffect } from "react";
 import { useWebMCP } from "use-webmcp-tool";
+import { traced } from "./traced";
 import { applyCoupon, clearCart, removeCoupon, removeFromCart, requestCheckout } from "@/lib/shop";
 import { publishToolSync, setPageToolsMounted, settled, syncKey } from "./toolSync";
 
@@ -31,7 +32,7 @@ export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; ha
     },
     annotations: { readOnlyHint: false, consequentialHint: false },
     enabled: !cartIsEmpty,
-    execute: (input) => settled(removeFromCart(input?.sku, input?.qty)),
+    execute: traced("remove_from_cart", (input) => settled(removeFromCart(input?.sku, input?.qty))),
   });
 
   const clear = useWebMCP<Input>({
@@ -39,7 +40,7 @@ export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; ha
     description: "Empties the shopping cart.",
     annotations: { readOnlyHint: false, consequentialHint: false },
     enabled: !cartIsEmpty,
-    execute: () => settled(clearCart()),
+    execute: traced("clear_cart", () => settled(clearCart())),
   });
 
   // The page, not the agent, enforces approval: the call stays pending until
@@ -50,7 +51,7 @@ export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; ha
       "Asks the user to confirm the order for the current cart (demo: no payment is taken). The page shows the user a confirmation prompt and this call stays pending until they answer: it returns the order if they accept and an error if they decline.",
     annotations: { consequentialHint: true },
     enabled: !cartIsEmpty,
-    execute: async (_input, { signal }) => settled(await requestCheckout(signal)),
+    execute: traced("checkout", async (_input, { signal }) => settled(await requestCheckout(signal))),
   });
 
   const apply = useWebMCP<Input>({
@@ -64,7 +65,7 @@ export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; ha
     },
     annotations: { readOnlyHint: false, consequentialHint: false },
     enabled: !cartIsEmpty,
-    execute: (input) => settled(applyCoupon(input?.code)),
+    execute: traced("apply_coupon", (input) => settled(applyCoupon(input?.code))),
   });
 
   const unapply = useWebMCP<Input>({
@@ -72,7 +73,7 @@ export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; ha
     description: "Removes the coupon applied to the cart. Returns the updated cart.",
     annotations: { readOnlyHint: false, consequentialHint: false },
     enabled: hasCoupon,
-    execute: () => settled(removeCoupon()),
+    execute: traced("remove_coupon", () => settled(removeCoupon())),
   });
 
   // Declared before the publishing effect so that, on mount, the page counts
