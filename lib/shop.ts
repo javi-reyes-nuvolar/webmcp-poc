@@ -4,14 +4,25 @@
 // enforce `inputSchema`, so an agent can send anything.
 
 import { CATALOG, CATEGORIES, type Category, type Product, type ProductSummary } from "./catalog";
-
+import { couponDiscount, couponProblem, findCoupon, type Coupon, type CouponProblem } from "./coupons";
+import { ShopError } from "./errors";
 import { REVIEWS, type Review } from "./reviews";
 
 export type { Category, Product, ProductSummary, Roast } from "./catalog";
 export type { Review } from "./reviews";
+export { ShopError } from "./errors";
 
 export type CartLine = { sku: string; name: string; qty: number; unitPrice: number; lineTotal: number };
-export type Cart = { lines: CartLine[]; total: number };
+export type Cart = {
+  lines: CartLine[];
+  subtotal: number;
+  discount: number;
+  coupon: { code: string; description: string } | null;
+  /** What the latest cart change did on its own, e.g. a coupon dropped. Replaced on every change. */
+  notices: string[];
+  /** Amount to pay: subtotal - discount. */
+  total: number;
+};
 export type Order = {
   orderId: string;
   /** Epoch milliseconds. */
@@ -37,11 +48,9 @@ export type ShopState = {
   awaitingConfirmation: boolean;
 };
 
-export class ShopError extends Error {}
-
 type PendingCheckout = { resolve: (order: Order) => void; reject: (error: ShopError) => void };
 
-const EMPTY_CART: Cart = { lines: [], total: 0 };
+const EMPTY_CART: Cart = { lines: [], subtotal: 0, discount: 0, coupon: null, notices: [], total: 0 };
 const INITIAL_STATE: ShopState = {
   products: CATALOG,
   cart: EMPTY_CART,
@@ -54,25 +63,43 @@ let products: readonly Product[] = CATALOG;
 let quantities = new Map<string, number>();
 let pending: PendingCheckout | null = null;
 let orders: readonly Order[] = [];
+let coupon: Coupon | null = null;
+let notices: string[] = [];
 let state: ShopState = INITIAL_STATE;
 let orderCounter = 0;
 const listeners = new Set<() => void>();
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-function buildCart(): Cart {
+const categoryOf = (sku: string): Category => products.find((p) => p.sku === sku)!.category;
+
+function buildLines(): CartLine[] {
   const lines: CartLine[] = [];
   for (const [sku, qty] of quantities) {
     const product = products.find((p) => p.sku === sku)!;
     lines.push({ sku, name: product.name, qty, unitPrice: product.price, lineTotal: round(product.price * qty) });
   }
-  return { lines, total: round(lines.reduce((sum, l) => sum + l.lineTotal, 0)) };
+  return lines;
+}
+
+function buildCart(): Cart {
+  const lines = buildLines();
+  const subtotal = round(lines.reduce((sum, l) => sum + l.lineTotal, 0));
+  const discount = coupon ? couponDiscount(coupon, lines, categoryOf) : 0;
+  return {
+    lines,
+    subtotal,
+    discount,
+    coupon: coupon && { code: coupon.code, description: coupon.description },
+    notices,
+    total: round(subtotal - discount),
+  };
 }
 
 function commit() {
   state = {
     products,
-    cart: quantities.size ? buildCart() : EMPTY_CART,
+    cart: quantities.size || notices.length ? buildCart() : EMPTY_CART,
     orders,
     lastOrder: orders[0] ?? null,
     awaitingConfirmation: pending !== null,
@@ -171,6 +198,35 @@ export function getProduct(skuInput: unknown): Product {
 // never confirm a cart that differs from the one the agent asked about.
 const CART_CHANGED = "The cart changed while waiting for the user's confirmation. Call checkout again.";
 
+const REMOVAL_NOTICE: Record<CouponProblem["reason"], (c: Coupon) => string> = {
+  expired: (c) => `Coupon ${c.code} was removed: it expired on ${c.expires}.`,
+  minSubtotal: (c) => `Coupon ${c.code} was removed: the subtotal is below ${c.minSubtotal} €.`,
+  noCoffee: (c) => `Coupon ${c.code} was removed: the cart has no coffee.`,
+};
+
+/** Drops the applied coupon, with a notice, when the cart no longer qualifies for it. */
+function revalidateCoupon() {
+  if (!coupon) return;
+  if (!quantities.size) {
+    notices.push(`Coupon ${coupon.code} was removed: the cart is empty.`);
+    coupon = null;
+    return;
+  }
+  const problem = couponProblem(coupon, buildLines(), categoryOf, Date.now());
+  if (problem) {
+    notices.push(REMOVAL_NOTICE[problem.reason](coupon));
+    coupon = null;
+  }
+}
+
+/** Common tail of every cart change: new notices, coupon re-check, waiting checkout rejected, commit. */
+function cartChanged(changeNotices: string[] = []) {
+  notices = changeNotices;
+  revalidateCoupon();
+  rejectPending(CART_CHANGED);
+  commit();
+}
+
 export function addToCart(skuInput: unknown, qtyInput?: unknown): Cart {
   const product = requireSku(skuInput);
   const qty = requireQty(qtyInput);
@@ -183,8 +239,7 @@ export function addToCart(skuInput: unknown, qtyInput?: unknown): Cart {
     );
   }
   quantities = new Map(quantities).set(product.sku, next);
-  rejectPending(CART_CHANGED);
-  commit();
+  cartChanged();
   return state.cart;
 }
 
@@ -198,15 +253,32 @@ export function removeFromCart(skuInput: unknown, qtyInput?: unknown): Cart {
   quantities = new Map(quantities);
   if (qty === current) quantities.delete(product.sku);
   else quantities.set(product.sku, current - qty);
-  rejectPending(CART_CHANGED);
-  commit();
+  cartChanged();
   return state.cart;
 }
 
 export function clearCart(): Cart {
   quantities = new Map();
-  rejectPending(CART_CHANGED);
-  commit();
+  cartChanged();
+  return state.cart;
+}
+
+/** Applies a coupon, replacing the current one. The cart must qualify for it. */
+export function applyCoupon(codeInput: unknown): Cart {
+  if (!quantities.size) throw new ShopError("The cart is empty.");
+  const next = findCoupon(codeInput);
+  const problem = couponProblem(next, buildLines(), categoryOf, Date.now());
+  if (problem) throw new ShopError(problem.message);
+  const replaced = coupon && coupon.code !== next.code ? [`Coupon ${next.code} replaced ${coupon.code}.`] : [];
+  coupon = next;
+  cartChanged(replaced);
+  return state.cart;
+}
+
+export function removeCoupon(): Cart {
+  if (!coupon) throw new ShopError("No coupon is applied.");
+  coupon = null;
+  cartChanged();
   return state.cart;
 }
 
@@ -217,19 +289,21 @@ export function clearCart(): Cart {
  */
 export function checkout(): Order {
   if (!quantities.size) throw new ShopError("The cart is empty.");
-  const { lines, total } = state.cart;
+  const { lines, subtotal, discount, total } = state.cart;
   const order: Order = {
     orderId: `DEMO-${String(++orderCounter).padStart(4, "0")}`,
     createdAt: Date.now(),
     lines,
-    subtotal: total,
-    discount: 0,
-    coupon: null,
+    subtotal,
+    discount,
+    coupon: state.cart.coupon?.code ?? null,
     total,
   };
   orders = [order, ...orders];
   products = products.map((p) => (quantities.has(p.sku) ? { ...p, stock: p.stock - quantities.get(p.sku)! } : p));
   quantities = new Map();
+  coupon = null;
+  notices = [];
   const confirmed = pending;
   pending = null;
   commit();
