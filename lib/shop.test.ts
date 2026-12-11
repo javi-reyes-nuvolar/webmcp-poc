@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // lib/shop.ts keeps its state at module level, so every test loads a fresh copy.
 let shop: typeof import("./shop");
@@ -259,6 +259,61 @@ describe("checkout", () => {
     shop.checkout();
     shop.addToCart("BR-100");
     expect(shop.checkout().orderId).toBe("DEMO-0002");
+  });
+});
+
+describe("order history", () => {
+  const T0 = new Date("2026-12-11T10:00:00Z").getTime();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const placeOrder = (sku = "BR-100") => {
+    shop.addToCart(sku);
+    return shop.checkout();
+  };
+
+  it("keeps every order, newest first, with lastOrder the newest", () => {
+    const first = placeOrder();
+    const second = placeOrder("AC-200");
+    expect(shop.getState().orders).toEqual([second, first]);
+    expect(shop.getState().lastOrder).toBe(second);
+    expect(first).toMatchObject({ createdAt: T0, subtotal: 28, discount: 0, coupon: null, total: 28 });
+  });
+
+  it.each([
+    [0, "confirmed"],
+    [29_999, "confirmed"],
+    [30_000, "preparing"],
+    [89_999, "preparing"],
+    [90_000, "shipped"],
+  ])("derives the status %i ms after the order as %s", (elapsed, status) => {
+    placeOrder();
+    vi.setSystemTime(T0 + elapsed);
+    expect(shop.getOrder("DEMO-0001").status).toBe(status);
+    expect(shop.listOrders()[0].status).toBe(status);
+    expect(shop.orderStatus(T0, T0 + elapsed)).toBe(status);
+  });
+
+  it("finds an order ID typed in lower case", () => {
+    placeOrder();
+    expect(shop.getOrder(" demo-0001 ").orderId).toBe("DEMO-0001");
+  });
+
+  it("rejects an unknown or invalid order ID", () => {
+    expect(() => shop.getOrder("DEMO-9999")).toThrow(
+      new shop.ShopError('Unknown order "DEMO-9999". Call list_orders to see the user\'s orders.'),
+    );
+    expect(() => shop.getOrder(42)).toThrow(new shop.ShopError("`orderId` must be a non-empty string."));
+  });
+
+  it("lists no orders before the first one", () => {
+    expect(shop.listOrders()).toEqual([]);
   });
 });
 
