@@ -5,7 +5,10 @@
 
 import { CATALOG, CATEGORIES, type Category, type Product, type ProductSummary } from "./catalog";
 
+import { REVIEWS, type Review } from "./reviews";
+
 export type { Category, Product, ProductSummary, Roast } from "./catalog";
+export type { Review } from "./reviews";
 
 export type CartLine = { sku: string; name: string; qty: number; unitPrice: number; lineTotal: number };
 export type Cart = { lines: CartLine[]; total: number };
@@ -115,6 +118,25 @@ export function searchProducts(input: { query?: unknown; category?: unknown; max
       stock,
       ...(roast ? { roast } : {}),
     }));
+}
+
+export type ReviewPage = { sku: string; averageRating: number; count: number; reviews: Review[] };
+
+/** Newest reviews of one product, at most `limitInput` (default 5, max 10), with the average of all of them. */
+export function getReviews(skuInput: unknown, limitInput?: unknown): ReviewPage {
+  const product = requireSku(skuInput);
+  const limit = limitInput === undefined ? 5 : limitInput;
+  if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 10) {
+    throw new ShopError("`limit` must be an integer between 1 and 10.");
+  }
+  const all = REVIEWS.filter((r) => r.sku === product.sku).sort((a, b) => b.date.localeCompare(a.date));
+  const average = all.length ? all.reduce((sum, r) => sum + r.rating, 0) / all.length : 0;
+  return {
+    sku: product.sku,
+    averageRating: Math.round(average * 10) / 10,
+    count: all.length,
+    reviews: all.slice(0, limit),
+  };
 }
 
 /** Full details of one product, with its live stock. */
