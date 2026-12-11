@@ -1,17 +1,19 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { getServerState, getState, orderStatus, subscribe, type OrderStatus } from "@/lib/shop";
 import { OrderTools } from "./OrderTools";
 import styles from "@/app/page.module.css";
 
 const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
-const dateTime = new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyle: "medium" });
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  confirmed: "confirmado",
-  preparing: "en preparación",
-  shipped: "enviado",
-};
+const dateTime = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" });
+const STEPS: readonly { status: OrderStatus; label: string }[] = [
+  { status: "confirmed", label: "Confirmado" },
+  { status: "preparing", label: "En preparación" },
+  { status: "shipped", label: "Enviado" },
+];
 
 // The status follows the clock, so the page re-reads it every 5 s. The value
 // is rounded to the tick, so repeated reads within a tick are equal, as
@@ -29,39 +31,60 @@ export function Orders() {
   const now = useSyncExternalStore(subscribeClock, readClock, () => 0);
 
   return (
-    <main className={styles.columns}>
+    <main className={styles.ordersPage}>
       <OrderTools />
-      <section className={styles.panel} aria-labelledby="orders-title">
-        <h2 id="orders-title">Mis pedidos</h2>
-        {orders.length === 0 ? (
-          <p className={styles.muted}>Todavía no hay pedidos.</p>
-        ) : (
-          <ul className={styles.orders} data-testid="orders">
-            {orders.map((order) => (
-              <li key={order.orderId}>
+      <h1 className={styles.pageTitle}>Mis pedidos</h1>
+      {orders.length === 0 ? (
+        <div className={styles.emptyState}>
+          <p>Todavía no hay pedidos.</p>
+          <Link href="/" className={styles.primaryButton}>
+            Ir a la tienda
+          </Link>
+        </div>
+      ) : (
+        <ul className={styles.orders} data-testid="orders">
+          {orders.map((order) => {
+            const status = orderStatus(order.createdAt, now);
+            const reached = STEPS.findIndex((step) => step.status === status);
+            return (
+              <li key={order.orderId} className={styles.orderCard}>
                 <div className={styles.orderHead}>
-                  <strong>{order.orderId}</strong>
-                  <span className={styles.tag}>{STATUS_LABEL[orderStatus(order.createdAt, now)]}</span>
+                  <div>
+                    <strong className={styles.orderId}>{order.orderId}</strong>
+                    <span className={styles.muted}>{dateTime.format(order.createdAt)}</span>
+                  </div>
+                  <strong className={styles.orderTotal}>{eur.format(order.total)}</strong>
                 </div>
-                <span className={styles.muted}>{dateTime.format(order.createdAt)}</span>
-                <ul>
+                <ol className={styles.steps} aria-label={`Estado: ${STEPS[reached].label}`}>
+                  {STEPS.map((step, index) => (
+                    <li key={step.status} className={index <= reached ? styles.stepDone : styles.step}>
+                      {step.label}
+                    </li>
+                  ))}
+                </ol>
+                <ul className={styles.orderLines}>
                   {order.lines.map((line) => (
                     <li key={line.sku}>
-                      {line.qty} × {line.name} · {eur.format(line.lineTotal)}
+                      <span className={styles.cartThumb}>
+                        <Image src={`/products/${line.sku}.jpg`} alt="" fill sizes="56px" className={styles.cardImage} />
+                      </span>
+                      <span>
+                        {line.qty} × {line.name}
+                      </span>
+                      <span className={styles.muted}>{eur.format(line.lineTotal)}</span>
                     </li>
                   ))}
                 </ul>
                 {order.coupon && (
-                  <span className={styles.muted}>
+                  <p className={styles.muted}>
                     Cupón {order.coupon}: −{eur.format(order.discount)}
-                  </span>
+                  </p>
                 )}
-                <strong>Total {eur.format(order.total)}</strong>
               </li>
-            ))}
-          </ul>
-        )}
-      </section>
+            );
+          })}
+        </ul>
+      )}
     </main>
   );
 }

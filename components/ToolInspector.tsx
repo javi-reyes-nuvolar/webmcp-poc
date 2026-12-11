@@ -2,12 +2,11 @@
 
 // Plays the role of the agent: discovers the page's tools with getTools()
 // and calls them with executeTool(), exactly as a browser agent would.
-// Lets you try the PoC without any LLM or extension.
+// Lets you try the PoC without any LLM or extension. Calls also appear in the
+// panel's activity log, because every tool is traced.
 
-import { useEffect, useRef, useState } from "react";
-import styles from "@/app/page.module.css";
-
-type LogEntry = { id: number; tool: string; input: string; output: string; ok: boolean };
+import { useEffect, useState } from "react";
+import styles from "./agent.module.css";
 
 // executeTool() resolves with the tool result serialized as a JSON string.
 const parse = (raw: unknown): unknown => {
@@ -30,13 +29,14 @@ const isErrorResult = (value: unknown) =>
 const DETECT_INTERVAL_MS = 500;
 const DETECT_ATTEMPTS = 20;
 
+type LastRun = { tool: string; output: string; ok: boolean };
+
 export function ToolInspector() {
   const [tools, setTools] = useState<WebMCP.Tool[]>([]);
   const [selected, setSelected] = useState("");
   const [input, setInput] = useState("{}");
-  const [log, setLog] = useState<LogEntry[]>([]);
+  const [lastRun, setLastRun] = useState<LastRun | null>(null);
   const [busy, setBusy] = useState(false);
-  const nextLogId = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,11 +70,6 @@ export function ToolInspector() {
 
   const current = tools.find((t) => t.name === selected) ?? tools[0];
 
-  const addLog = (entry: Omit<LogEntry, "id">) => {
-    const id = nextLogId.current++;
-    setLog((entries) => [{ ...entry, id }, ...entries].slice(0, 20));
-  };
-
   async function run() {
     const context = document.modelContext;
     if (!context || !current) return;
@@ -82,92 +77,80 @@ export function ToolInspector() {
     try {
       parsed = JSON.parse(input || "{}");
     } catch {
-      addLog({ tool: current.name, input, output: "El input no es JSON válido", ok: false });
+      setLastRun({ tool: current.name, output: "El input no es JSON válido", ok: false });
       return;
     }
     setBusy(true);
-    let output: string;
-    let ok = true;
     try {
       const result = parse(await context.executeTool(current, parsed));
-      output = pretty(result);
-      ok = !isErrorResult(result);
+      setLastRun({ tool: current.name, output: pretty(result), ok: !isErrorResult(result) });
     } catch (error) {
-      output = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-      ok = false;
+      setLastRun({
+        tool: current.name,
+        output: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+        ok: false,
+      });
     }
-    addLog({ tool: current.name, input, output, ok });
     setBusy(false);
   }
 
+  if (tools.length === 0) return <p className={styles.empty}>Sin herramientas registradas.</p>;
+
   return (
-    <section className={styles.panel} aria-labelledby="inspector-title">
-      <h2 id="inspector-title">Inspector de herramientas</h2>
-      <p className={styles.muted}>
+    <div className={styles.inspector}>
+      <p className={styles.hint}>
         Lo que ve un agente en esta página: <code>document.modelContext.getTools()</code>.
       </p>
+      <ul className={styles.toolList} data-testid="tool-list">
+        {tools.map((tool) => (
+          <li key={tool.name}>
+            <button
+              type="button"
+              className={tool.name === current?.name ? styles.toolActive : styles.tool}
+              onClick={() => {
+                setSelected(tool.name);
+                setInput("{}");
+                setLastRun(null);
+              }}
+            >
+              <code>{tool.name}</code>
+              <span className={styles.tags}>
+                {tool.annotations?.readOnlyHint && <span className={styles.tag}>solo lectura</span>}
+                {tool.annotations?.consequentialHint && <span className={styles.tagWarn}>con consecuencias</span>}
+                {tool.annotations?.untrustedContentHint && <span className={styles.tagWarn}>contenido no fiable</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
 
-      {tools.length === 0 ? (
-        <p className={styles.muted}>Sin herramientas registradas.</p>
-      ) : (
-        <>
-          <ul className={styles.toolList} data-testid="tool-list">
-            {tools.map((tool) => (
-              <li key={tool.name}>
-                <button
-                  type="button"
-                  className={tool.name === current?.name ? styles.toolActive : styles.tool}
-                  onClick={() => {
-                    setSelected(tool.name);
-                    setInput("{}");
-                  }}
-                >
-                  <code>{tool.name}</code>
-                  {tool.annotations?.readOnlyHint && <span className={styles.tag}>solo lectura</span>}
-                  {tool.annotations?.consequentialHint && <span className={styles.tagWarn}>con consecuencias</span>}
-                  {tool.annotations?.untrustedContentHint && <span className={styles.tagWarn}>contenido no fiable</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          {current && (
-            <div className={styles.runner}>
-              <p>{current.description}</p>
-              {current.inputSchema && (
-                <details>
-                  <summary>inputSchema</summary>
-                  <pre>{JSON.stringify(current.inputSchema, null, 2)}</pre>
-                </details>
-              )}
-              {current.outputSchema && (
-                <details>
-                  <summary>outputSchema</summary>
-                  <pre>{JSON.stringify(current.outputSchema, null, 2)}</pre>
-                </details>
-              )}
-              <label htmlFor="tool-input">Input (JSON)</label>
-              <textarea id="tool-input" rows={3} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
-              <button type="button" className={styles.primary} onClick={run} disabled={busy}>
-                Ejecutar {current.name}
-              </button>
-            </div>
+      {current && (
+        <div className={styles.runner}>
+          <p>{current.description}</p>
+          {current.inputSchema && (
+            <details>
+              <summary>inputSchema</summary>
+              <pre>{JSON.stringify(current.inputSchema, null, 2)}</pre>
+            </details>
           )}
-        </>
+          {current.outputSchema && (
+            <details>
+              <summary>outputSchema</summary>
+              <pre>{JSON.stringify(current.outputSchema, null, 2)}</pre>
+            </details>
+          )}
+          <label htmlFor="tool-input">Input (JSON)</label>
+          <textarea id="tool-input" rows={3} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
+          <button type="button" className={styles.run} onClick={run} disabled={busy}>
+            {busy ? "Ejecutando…" : `Ejecutar ${current.name}`}
+          </button>
+          {lastRun && lastRun.tool === current.name && (
+            <pre className={lastRun.ok ? styles.result : styles.resultError} data-testid="tool-result">
+              {lastRun.output}
+            </pre>
+          )}
+        </div>
       )}
-
-      {log.length > 0 && (
-        <ol className={styles.log} data-testid="tool-log">
-          {log.map((entry) => (
-            <li key={entry.id} className={entry.ok ? undefined : styles.logError}>
-              <code>
-                {entry.tool}({entry.input})
-              </code>
-              <pre>{entry.output}</pre>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+    </div>
   );
 }
