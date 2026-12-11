@@ -5,9 +5,12 @@
 // Targets: use-webmcp-tool 0.4.0, WebMCP draft of 2026-12-08, Chrome 159+.
 // Every `execute` delegates to lib/shop.ts, the same code the buttons call.
 
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { useWebMCP } from "use-webmcp-tool";
 import { addToCart, getProduct, getReviews, getState, searchProducts } from "@/lib/shop";
 import { CART_SCHEMA, PRODUCT_SCHEMA, PRODUCT_SUMMARY_SCHEMA, REVIEWS_SCHEMA, structured } from "./toolResult";
+import { requirePage } from "./pages";
 import { settled } from "./toolSync";
 import styles from "@/app/page.module.css";
 
@@ -19,7 +22,50 @@ const SEARCH_OUTPUT_SCHEMA = {
   required: ["products"],
 };
 
+const NAVIGATION_TIMEOUT_MS = 3000;
+
 export function GlobalTools() {
+  // open_page answers once the new route has rendered, so the page's own tools
+  // have started registering. Child effects run before this one.
+  const router = useRouter();
+  const pathname = usePathname();
+  const currentPath = useRef(pathname);
+  const navigationWaiters = useRef(new Set<(path: string) => void>());
+  useEffect(() => {
+    currentPath.current = pathname;
+    navigationWaiters.current.forEach((waiter) => waiter(pathname));
+  }, [pathname]);
+
+  useWebMCP<Input>({
+    name: "open_page",
+    description:
+      "Opens a page of the shop inside the app, keeping the cart and orders: `shop` (catalog and cart) or `orders` (order history). Each page has its own tools, so list the tools again after calling this.",
+    inputSchema: {
+      type: "object",
+      properties: { page: { type: "string", enum: ["shop", "orders"] } },
+      required: ["page"],
+    },
+    annotations: { readOnlyHint: false, consequentialHint: false },
+    execute: (input) => {
+      const path = requirePage(input?.page);
+      if (currentPath.current === path) return `Already on ${path}.`;
+      return new Promise<string>((resolve) => {
+        const finish = (message: string) => {
+          clearTimeout(timer);
+          navigationWaiters.current.delete(waiter);
+          // One more task, so registerTool calls made by the new page settle.
+          setTimeout(() => resolve(message), 0);
+        };
+        const waiter = (arrived: string) => {
+          if (arrived === path) finish(`Opened ${path}. The tool list changed: list the tools again.`);
+        };
+        const timer = setTimeout(() => finish(`Navigation to ${path} did not finish in 3 s.`), NAVIGATION_TIMEOUT_MS);
+        navigationWaiters.current.add(waiter);
+        router.push(path);
+      });
+    },
+  });
+
   const search = useWebMCP<Input>({
     name: "search_products",
     description:
