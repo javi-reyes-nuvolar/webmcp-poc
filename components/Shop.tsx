@@ -15,6 +15,7 @@ import {
   subscribe,
 } from "@/lib/shop";
 import { getReviews, type Product } from "@/lib/shop";
+import { NewsletterForm } from "./NewsletterForm";
 import { ShopTools } from "./ShopTools";
 import styles from "@/app/page.module.css";
 
@@ -212,6 +213,7 @@ export function Shop() {
         )}
       </section>
 
+      <NewsletterForm />
       <ShopTools cartIsEmpty={cart.lines.length === 0} hasCoupon={cart.coupon !== null} />
     </main>
   );
