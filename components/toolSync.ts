@@ -19,9 +19,14 @@ const waiters = new Set<() => void>();
 
 const notify = () => waiters.forEach((waiter) => waiter());
 
-/** The part of the state that decides which state-dependent tools exist. */
+/** Key of the inputs that decide which state-dependent tools exist. */
+export function syncKey(cartIsEmpty: boolean, hasCoupon: boolean): string {
+  return `${cartIsEmpty}|${hasCoupon}`;
+}
+
+/** The same key, read from the store. */
 export function syncKeyOf(state: ShopState): string {
-  return `${state.cart.lines.length === 0}|${state.cart.coupon !== null}`;
+  return syncKey(state.cart.lines.length === 0, state.cart.coupon !== null);
 }
 
 /** Called by the component that registers the state-dependent tools, on mount (true) and unmount (false). */

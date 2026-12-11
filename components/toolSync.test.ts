@@ -60,6 +60,14 @@ describe("settled", () => {
 });
 
 describe("syncKeyOf", () => {
+  it("builds the same key from the rendered props as from the state", () => {
+    expect(sync.syncKey(true, false)).toBe(sync.syncKeyOf(shop.getState()));
+    shop.addToCart("BR-100", 2);
+    shop.applyCoupon("BIENVENIDA5");
+    expect(sync.syncKey(false, true)).toBe(sync.syncKeyOf(shop.getState()));
+    expect(sync.syncKey(false, false)).not.toBe(sync.syncKeyOf(shop.getState()));
+  });
+
   it("changes when a coupon is applied or removed", () => {
     shop.addToCart("BR-100", 2);
     const withoutCoupon = sync.syncKeyOf(shop.getState());
