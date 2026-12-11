@@ -56,7 +56,7 @@ Known issue (Chrome 158, 2026-12-11): after `open_page` takes the app to `/pedid
 
 There are three ways, from least to most setup.
 
-**In the page, in any browser.** The "Inspector de herramientas" panel plays the agent: it lists the tools with `getTools()` and runs them with `executeTool()`. Where the browser has no native WebMCP, `@w3c/webmcp-polyfill` provides the API. The polyfill lets the page register and run tools, but it does not connect them to any real agent.
+**In the page, in any browser.** The "🤖 WebMCP" button at the bottom right opens the agent panel. Its "Actividad" tab is a live log of every tool call, from a browser agent or from the inspector, including calls still waiting (such as `checkout` before the user answers); keep it open during demos. Its "Herramientas" tab is the inspector, which plays the agent: it lists the tools with `getTools()` and runs them with `executeTool()`. Where the browser has no native WebMCP, `@w3c/webmcp-polyfill` provides the API. The polyfill lets the page register and run tools, but it does not connect them to any real agent.
 
 **In Chrome DevTools, with the native API.** In Chrome 159 or later, enable `chrome://flags/#enable-webmcp-testing`, restart, open the page and go to DevTools → Application → WebMCP → "Run tool".
 
@@ -118,7 +118,8 @@ It is a separate settings file, not `.claude/settings.json`, so normal sessions 
 | [components/toolResult.ts](components/toolResult.ts) | `structuredContent` helper and the JSON schemas of the tool outputs. |
 | [components/Shop.tsx](components/Shop.tsx), [components/Orders.tsx](components/Orders.tsx) | The shop and orders UI, including the checkout confirmation prompt. |
 | [components/NewsletterForm.tsx](components/NewsletterForm.tsx), [declarative.d.ts](declarative.d.ts) | The declarative newsletter form and the types for its attributes. |
-| [components/ToolInspector.tsx](components/ToolInspector.tsx) | The in-page inspector. |
+| [components/AgentPanel.tsx](components/AgentPanel.tsx), [components/ToolInspector.tsx](components/ToolInspector.tsx) | The agent panel: live activity log and the in-page inspector. |
+| [lib/agentLog.ts](lib/agentLog.ts), [components/traced.ts](components/traced.ts) | The activity log store, and the wrapper that records every tool call in it. |
 | [instrumentation-client.ts](instrumentation-client.ts) | Loads the polyfill before hydration. It never replaces a native implementation. |
 
 Three decisions are worth knowing before changing the code:
@@ -126,6 +127,8 @@ Three decisions are worth knowing before changing the code:
 - **Validation lives in code, not in the schema.** WebMCP does not enforce `inputSchema`, so `lib/shop.ts` takes `unknown` inputs and checks them. Failures are returned to the agent as `isError` results with a message it can act on.
 - **The page enforces confirmation.** `consequentialHint` is a hint the agent may ignore, so the `checkout` tool calls `requestCheckout()`, which settles only on the user's answer.
 - **Tools answer after the tool list is up to date.** The cart-dependent tools of `/` are registered by React effects, slightly after the cart changes. Tools that change the cart wait for that before responding (2 s at most), so an agent never reads a stale list. On `/pedidos` there are no such tools, so nothing waits.
+
+Product and hero photos are free stock images from Unsplash and Pexels, stored in `public/`; see [CREDITS.md](CREDITS.md).
 
 State is in memory in the browser tab: reloading the page resets stock, cart and orders. There is no backend, authentication or persistence.
 
