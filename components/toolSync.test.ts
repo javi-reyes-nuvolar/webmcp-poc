@@ -60,6 +60,15 @@ describe("settled", () => {
 });
 
 describe("syncKeyOf", () => {
+  it("changes when a coupon is applied or removed", () => {
+    shop.addToCart("BR-100", 2);
+    const withoutCoupon = sync.syncKeyOf(shop.getState());
+    shop.applyCoupon("BIENVENIDA5");
+    expect(sync.syncKeyOf(shop.getState())).not.toBe(withoutCoupon);
+    shop.removeCoupon();
+    expect(sync.syncKeyOf(shop.getState())).toBe(withoutCoupon);
+  });
+
   it("changes when the cart goes from empty to not empty", () => {
     const empty = sync.syncKeyOf(shop.getState());
     shop.addToCart("BR-100");

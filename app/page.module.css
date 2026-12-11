@@ -271,3 +271,28 @@
   gap: 8px;
   align-items: center;
 }
+
+.couponForm {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.couponForm input {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  width: 10rem;
+}
+
+.notice {
+  font-size: 0.85rem;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #2563eb 16%, transparent);
+  margin-bottom: 8px;
+}
