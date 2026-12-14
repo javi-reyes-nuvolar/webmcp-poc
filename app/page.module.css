@@ -266,16 +266,6 @@
   max-width: 1240px;
   margin: 0 auto;
   padding: 48px 24px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 32px;
-  align-items: start;
-}
-
-@media (max-width: 960px) {
-  .shopLayout {
-    grid-template-columns: 1fr;
-  }
 }
 
 .sectionHead {
@@ -501,9 +491,14 @@
 
 /* --- cart -------------------------------------------------------------- */
 
-.cart {
-  position: sticky;
-  top: 88px;
+.cartPage {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+}
+
+.cartPanel {
+  margin-top: 24px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -511,13 +506,13 @@
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
-  scroll-margin-top: 88px;
 }
 
-.cartTitle {
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-  font-weight: 600;
+.cartEmptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
 }
 
 .cartEmpty {

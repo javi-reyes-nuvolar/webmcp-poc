@@ -12,6 +12,7 @@ import styles from "@/app/page.module.css";
 
 const LINKS = [
   { href: "/", label: "header.shop" },
+  { href: "/carrito", label: "header.cart" },
   { href: "/pedidos", label: "header.orders" },
 ] as const;
 
@@ -47,18 +48,18 @@ export function SiteHeader() {
           ))}
         </nav>
         <LocaleSwitch />
-        <Link href="/#carrito" className={styles.cartPill} data-agent="cart" aria-label={tp("header.cartLabel", units, { total })}>
+        <Link href="/carrito" className={styles.cartPill} data-agent="cart" aria-label={tp("header.cartLabel", units, { total })}>
           <span aria-hidden="true">🛒</span>
           <span className={styles.cartCount}>{units}</span>
           <span className={styles.cartPillTotal}>{total}</span>
         </Link>
       </div>
-      {/* On / the cart shows the prompt itself; elsewhere the agent's checkout
+      {/* The cart page shows the prompt itself; elsewhere the agent's checkout
           would wait unseen, so point the user to it. */}
-      {awaitingConfirmation && pathname !== "/" && (
+      {awaitingConfirmation && pathname !== "/carrito" && (
         <div role="alert" className={styles.pendingBanner}>
           <span>{t("banner.pending")}</span>
-          <Link href="/#carrito" className={styles.pendingLink}>
+          <Link href="/carrito" className={styles.pendingLink}>
             {t("banner.review")}
           </Link>
         </div>
