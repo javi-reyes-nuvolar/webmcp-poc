@@ -138,6 +138,33 @@
   font-size: 0.9rem;
 }
 
+/* Phones: brand, language and cart on one row, the nav below. */
+@media (max-width: 640px) {
+  .headerInner {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 10px 16px;
+  }
+
+  .brand {
+    font-size: 1.25rem;
+  }
+
+  .nav {
+    order: 3;
+    width: 100%;
+  }
+
+  .navLink,
+  .navActive {
+    white-space: nowrap;
+  }
+
+  .localeSwitch {
+    margin-right: 0;
+  }
+}
+
 .cartCount {
   min-width: 20px;
   border-radius: 999px;
@@ -749,6 +776,18 @@
   }
 }
 
+@media (max-width: 640px) {
+  .newsletterBand {
+    margin: 0 16px 40px;
+    padding: 28px 20px;
+  }
+
+  /* Email on its own row; topic and button share the next one. */
+  .newsletter input {
+    flex-basis: 100%;
+  }
+}
+
 .newsletterText p {
   margin-top: 8px;
   color: rgb(246 239 231 / 75%);
@@ -876,6 +915,13 @@
   border-top: 1px solid var(--line);
   color: var(--ink-muted);
   font-size: 0.85rem;
+}
+
+/* Leave room for the floating WebMCP button, which sits bottom right. */
+@media (max-width: 640px) {
+  .footer {
+    padding-bottom: 72px;
+  }
 }
 
 .footerInner {
