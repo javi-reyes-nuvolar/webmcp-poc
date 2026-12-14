@@ -318,6 +318,22 @@ describe("order history", () => {
 });
 
 describe("coupons", () => {
+  it("treats re-applying the applied coupon as no change", async () => {
+    shop.addToCart("CF-100");
+    shop.applyCoupon("CAFE10");
+    shop.addToCart("BR-200");
+    const request = shop.requestCheckout();
+    let settled = false;
+    request.then(() => (settled = true), () => (settled = true));
+    const before = shop.getState().cart;
+    expect(shop.applyCoupon(" cafe10 ")).toBe(before);
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(shop.getState().awaitingConfirmation).toBe(true);
+    shop.declineCheckout();
+    await expect(request).rejects.toThrow();
+  });
+
   const T0 = new Date("2026-12-11T10:00:00Z").getTime();
   beforeEach(() => {
     vi.useFakeTimers();
