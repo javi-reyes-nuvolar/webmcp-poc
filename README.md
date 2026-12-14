@@ -65,7 +65,13 @@ Known issue (Chrome 158, 2026-12-11): after `open_page` takes the app to `/pedid
 
 There are three ways, from least to most setup.
 
-**In the page, in any browser.** The "🤖 WebMCP" button at the bottom right opens the agent panel. Its "Actividad" tab is a live log of every tool call, from a browser agent or from the inspector, including calls still waiting (such as `checkout` before the user answers); keep it open during demos. Its "Herramientas" tab is the inspector, which plays the agent: it lists the tools with `getTools()` and runs them with `executeTool()`. Where the browser has no native WebMCP, `@w3c/webmcp-polyfill` provides the API. The polyfill lets the page register and run tools, but it does not connect them to any real agent.
+**In the page, in any browser.** The "🤖 WebMCP" button at the bottom right opens the agent panel. Its "Actividad" tab is a live log of every tool call, from a browser agent or from the inspector, including calls still waiting (such as `checkout` before the user answers); keep it open during demos. Its "Herramientas" tab is the inspector, which plays the agent: it lists the tools with `getTools()` and runs them with `executeTool()`. Three aids are there for talks:
+
+- Whatever a successful tool call touched glows for a moment: the cart (and the header cart pill), a product card, the catalog, an order, a nav link or the newsletter band. With reduced motion turned on, it gets an outline instead.
+- The "Actividad" log also shows when the page's tool list changes, for example `+ checkout · + apply_coupon` once the cart has something in it, or `+ list_orders` after `open_page` moves to `/pedidos`. The tool list on first load is the baseline and is not logged.
+- "Reiniciar demo" puts the shop back as it was on load (cart, coupon, orders, stock) and empties the log, without reloading, so the language is kept. A checkout waiting for confirmation is rejected and the agent is told the demo was reset.
+
+Where the browser has no native WebMCP, `@w3c/webmcp-polyfill` provides the API. The polyfill lets the page register and run tools, but it does not connect them to any real agent.
 
 **In Chrome DevTools, with the native API.** In Chrome 159 or later, enable `chrome://flags/#enable-webmcp-testing`, restart, open the page and go to DevTools → Application → WebMCP → "Run tool".
 
@@ -129,7 +135,8 @@ It is a separate settings file, not `.claude/settings.json`, so normal sessions 
 | [components/Shop.tsx](components/Shop.tsx), [components/Orders.tsx](components/Orders.tsx) | The shop and orders UI, including the checkout confirmation prompt. |
 | [components/NewsletterForm.tsx](components/NewsletterForm.tsx), [declarative.d.ts](declarative.d.ts) | The declarative newsletter form and the types for its attributes. |
 | [components/AgentPanel.tsx](components/AgentPanel.tsx), [components/ToolInspector.tsx](components/ToolInspector.tsx) | The agent panel: live activity log and the in-page inspector. |
-| [lib/agentLog.ts](lib/agentLog.ts), [components/traced.ts](components/traced.ts) | The activity log store, and the wrapper that records every tool call in it. |
+| [lib/agentLog.ts](lib/agentLog.ts), [components/traced.ts](components/traced.ts) | The activity log store (tool calls and tool-list changes), and the wrapper that records every tool call in it. |
+| [lib/agentTargets.ts](lib/agentTargets.ts), [components/AgentHighlighter.tsx](components/AgentHighlighter.tsx), [components/ToolChangeLog.tsx](components/ToolChangeLog.tsx), [components/modelContext.ts](components/modelContext.ts) | Demo aids: which `data-agent` element a call touched and the glow, tool-list change lines, and the shared tool-list watcher. |
 | [lib/i18n/](lib/i18n/), [components/LocaleSwitch.tsx](components/LocaleSwitch.tsx) | Active language store, UI dictionary (`es` and `en` with the same keys), number and date formatting, English catalog and reviews, and the header switch. |
 | [instrumentation-client.ts](instrumentation-client.ts) | Loads the polyfill before hydration. It never replaces a native implementation. |
 
