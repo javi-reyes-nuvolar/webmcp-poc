@@ -94,7 +94,7 @@ Prompts for an agent connected through `chrome-devtools-mcp`, one per capability
 | "dame la ficha del Brasil Cerrado" | `get_product` and `outputSchema` |
 | "resume las reseñas de la V60" | `untrustedContentHint` and the injected review |
 | "aplica el cupón VERANO25" | A business error the agent has to explain |
-| "aplica el cupón BIENVENIDA5" (from `/`) | `open_page('cart')`, and the cart tools that appear only on `/carrito` |
+| "añade el molinillo Kōno y aplica el cupón BIENVENIDA5" (from `/`) | `open_page('cart')`, and the cart tools that appear only on `/carrito` once the cart has items |
 | "añade dos V60, aplica BIENVENIDA5 y luego quita una" | A coupon dropped by a cart change, reported in `notices` |
 | "ve a mis pedidos y dime el estado del último" | `open_page`, and tools that appear only on `/pedidos` |
 | "suscríbeme a la newsletter de guías con ana@example.com" | The declarative form: the agent fills it, the user submits |
