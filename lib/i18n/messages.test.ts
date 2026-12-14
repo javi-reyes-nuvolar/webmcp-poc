@@ -22,3 +22,28 @@ describe("formatting", () => {
     expect(formatRating("en", 4.5)).toBe("4.5");
   });
 });
+
+describe("keys the components use", () => {
+  it("exist for every category, roast, order status and coupon", async () => {
+    const { CATEGORIES } = await import("../catalog");
+    const { COUPONS } = await import("../coupons");
+    const keys = [
+      ...CATEGORIES.map((c) => `category.${c}`),
+      ...["light", "medium", "dark"].map((r) => `roast.${r}`),
+      ...["confirmed", "preparing", "shipped"].map((s) => `status.${s}`),
+      ...COUPONS.map((c) => `coupon.${c.code}`),
+      "header.shop",
+      "header.orders",
+      "hero.title",
+      "cart.title",
+      "product.reviews",
+      "orders.title",
+      "newsletter.title",
+      "agent.activity",
+      "footer.note",
+      "meta.title",
+      "locale.switch",
+    ];
+    for (const key of keys) expect(es, key).toHaveProperty([key]);
+  });
+});

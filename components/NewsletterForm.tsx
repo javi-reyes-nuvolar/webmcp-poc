@@ -9,12 +9,14 @@ import { useState, type FormEvent } from "react";
 import { ShopError } from "@/lib/errors";
 import { startCall } from "@/lib/agentLog";
 import { subscribeNewsletter } from "@/lib/newsletter";
+import { useT } from "@/lib/i18n/messages";
 import styles from "@/app/page.module.css";
 
 type Outcome = { ok: true; email: string; byAgent: boolean } | { ok: false; message: string };
 
 export function NewsletterForm() {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const t = useT();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,9 +42,9 @@ export function NewsletterForm() {
     <section className={styles.newsletterBand} aria-labelledby="newsletter-title">
       <div className={styles.newsletterText}>
         <h2 id="newsletter-title" className={styles.sectionTitle}>
-          Recibe nuestras novedades
+          {t("newsletter.title")}
         </h2>
-        <p>Nuevos orígenes, ofertas y guías de preparación. Sin spam: un correo al mes.</p>
+        <p>{t("newsletter.lead")}</p>
       </div>
       <form
         className={styles.newsletter}
@@ -51,7 +53,7 @@ export function NewsletterForm() {
         tooldescription="Subscribes an email address to the shop newsletter on one topic. The user reviews the filled form and submits it."
       >
         <label htmlFor="newsletter-email" className={styles.visuallyHidden}>
-          Email
+          {t("newsletter.email")}
         </label>
         <input
           id="newsletter-email"
@@ -59,25 +61,25 @@ export function NewsletterForm() {
           type="email"
           required
           autoComplete="email"
-          placeholder="tu@email.com"
+          placeholder={t("newsletter.placeholder")}
           toolparamdescription="Email address to subscribe"
         />
         <label htmlFor="newsletter-topic" className={styles.visuallyHidden}>
-          Tema
+          {t("newsletter.topic")}
         </label>
         <select id="newsletter-topic" name="topic" toolparamdescription="Newsletter topic">
-          <option value="novedades">Novedades</option>
-          <option value="ofertas">Ofertas</option>
-          <option value="guias">Guías de preparación</option>
+          <option value="novedades">{t("newsletter.topicNews")}</option>
+          <option value="ofertas">{t("newsletter.topicOffers")}</option>
+          <option value="guias">{t("newsletter.topicGuides")}</option>
         </select>
         <button type="submit" className={styles.primaryButton}>
-          Suscribirme
+          {t("newsletter.submit")}
         </button>
       </form>
       {outcome?.ok && (
         <p role="status" className={styles.success}>
-          Suscrito: {outcome.email}
-          {outcome.byAgent && " (rellenado por un agente)"}
+          {t("newsletter.done", { email: outcome.email })}
+          {outcome.byAgent && t("newsletter.byAgent")}
         </p>
       )}
       {outcome && !outcome.ok && (

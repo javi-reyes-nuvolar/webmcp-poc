@@ -13,6 +13,7 @@ import { addToCart, getProduct, getReviews, getState, searchProducts } from "@/l
 import { CART_SCHEMA, PRODUCT_SCHEMA, PRODUCT_SUMMARY_SCHEMA, REVIEWS_SCHEMA, structured } from "./toolResult";
 import { requirePage } from "./pages";
 import { settled } from "./toolSync";
+import { useT } from "@/lib/i18n/messages";
 import styles from "./agent.module.css";
 
 type Input = Record<string, unknown>;
@@ -142,7 +143,12 @@ export function GlobalTools() {
     execute: traced("add_to_cart", (input) => settled(addToCart(input?.sku, input?.qty))),
   });
 
-  if (search.error) return <p className={styles.statusError}>WebMCP: {search.error.message}</p>;
-  if (!search.supported) return <p className={styles.statusOff}>WebMCP no disponible en este navegador</p>;
-  return <p className={styles.statusOn}>{search.registered ? "WebMCP activo" : "Registrando herramientas…"}</p>;
+  return <ToolsStatus error={search.error} supported={search.supported} registered={search.registered} />;
+}
+
+function ToolsStatus({ error, supported, registered }: { error: Error | null; supported: boolean; registered: boolean }) {
+  const t = useT();
+  if (error) return <p className={styles.statusError}>WebMCP: {error.message}</p>;
+  if (!supported) return <p className={styles.statusOff}>{t("agent.unsupported")}</p>;
+  return <p className={styles.statusOn}>{registered ? t("agent.active") : t("agent.registering")}</p>;
 }

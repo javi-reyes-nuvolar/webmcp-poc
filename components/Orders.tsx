@@ -4,16 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { getServerState, getState, orderStatus, subscribe, type OrderStatus } from "@/lib/shop";
+import { formatDateTime, formatPrice } from "@/lib/i18n/format";
+import { useLocale } from "@/lib/i18n/locale";
+import { useT } from "@/lib/i18n/messages";
 import { OrderTools } from "./OrderTools";
 import styles from "@/app/page.module.css";
 
-const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
-const dateTime = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" });
-const STEPS: readonly { status: OrderStatus; label: string }[] = [
-  { status: "confirmed", label: "Confirmado" },
-  { status: "preparing", label: "En preparación" },
-  { status: "shipped", label: "Enviado" },
-];
+const STEPS: readonly OrderStatus[] = ["confirmed", "preparing", "shipped"];
 
 // The status follows the clock, so the page re-reads it every 5 s. The value
 // is rounded to the tick, so repeated reads within a tick are equal, as
@@ -29,36 +26,39 @@ const readClock = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
 export function Orders() {
   const { orders } = useSyncExternalStore(subscribe, getState, getServerState);
   const now = useSyncExternalStore(subscribeClock, readClock, () => 0);
+  const locale = useLocale();
+  const t = useT();
+  const eur = (amount: number) => formatPrice(locale, amount);
 
   return (
     <main className={styles.ordersPage}>
       <OrderTools />
-      <h1 className={styles.pageTitle}>Mis pedidos</h1>
+      <h1 className={styles.pageTitle}>{t("orders.title")}</h1>
       {orders.length === 0 ? (
         <div className={styles.emptyState}>
-          <p>Todavía no hay pedidos.</p>
+          <p>{t("orders.empty")}</p>
           <Link href="/" className={styles.primaryButton}>
-            Ir a la tienda
+            {t("orders.goShop")}
           </Link>
         </div>
       ) : (
         <ul className={styles.orders} data-testid="orders">
           {orders.map((order) => {
             const status = orderStatus(order.createdAt, now);
-            const reached = STEPS.findIndex((step) => step.status === status);
+            const reached = STEPS.indexOf(status);
             return (
               <li key={order.orderId} className={styles.orderCard}>
                 <div className={styles.orderHead}>
                   <div>
                     <strong className={styles.orderId}>{order.orderId}</strong>
-                    <span className={styles.muted}>{dateTime.format(order.createdAt)}</span>
+                    <span className={styles.muted}>{formatDateTime(locale, order.createdAt)}</span>
                   </div>
-                  <strong className={styles.orderTotal}>{eur.format(order.total)}</strong>
+                  <strong className={styles.orderTotal}>{eur(order.total)}</strong>
                 </div>
-                <ol className={styles.steps} aria-label={`Estado: ${STEPS[reached].label}`}>
+                <ol className={styles.steps} aria-label={t("orders.statusLabel", { status: t(`status.${status}`) })}>
                   {STEPS.map((step, index) => (
-                    <li key={step.status} className={index <= reached ? styles.stepDone : styles.step}>
-                      {step.label}
+                    <li key={step} className={index <= reached ? styles.stepDone : styles.step}>
+                      {t(`status.${step}`)}
                     </li>
                   ))}
                 </ol>
@@ -71,13 +71,13 @@ export function Orders() {
                       <span>
                         {line.qty} × {line.name}
                       </span>
-                      <span className={styles.muted}>{eur.format(line.lineTotal)}</span>
+                      <span className={styles.muted}>{eur(line.lineTotal)}</span>
                     </li>
                   ))}
                 </ul>
                 {order.coupon && (
                   <p className={styles.muted}>
-                    Cupón {order.coupon}: −{eur.format(order.discount)}
+                    {t("orders.coupon", { code: order.coupon, amount: eur(order.discount) })}
                   </p>
                 )}
               </li>
