@@ -28,7 +28,7 @@ The UI, product data and reviews follow the language, and so do the data the too
 
 ## Tools
 
-The site has two pages, the shop (`/`) and the orders page (`/pedidos`). Which tools an agent sees depends on the page it is on and on the state of the cart.
+The site has three pages: the shop (`/`), the cart (`/carrito`) and the orders page (`/pedidos`). Which tools an agent sees depends on the page it is on and on the state of the cart.
 
 | Tool | Kind | Annotations | `outputSchema` | Registered |
 |---|---|---|---|---|
@@ -38,18 +38,18 @@ The site has two pages, the shop (`/`) and the orders page (`/pedidos`). Which t
 | `get_reviews` | read | `readOnlyHint`, `untrustedContentHint` | yes | every page |
 | `get_cart` | read | `readOnlyHint` | yes | every page |
 | `add_to_cart` | write | — | no | every page |
-| `remove_from_cart` | write | — | no | `/`, while the cart has items |
-| `clear_cart` | write | — | no | `/`, while the cart has items |
-| `apply_coupon` | write | — | no | `/`, while the cart has items |
-| `remove_coupon` | write | — | no | `/`, while a coupon is applied |
-| `checkout` | consequential | `consequentialHint` | no | `/`, while the cart has items |
+| `remove_from_cart` | write | — | no | `/carrito`, while the cart has items |
+| `clear_cart` | write | — | no | `/carrito`, while the cart has items |
+| `apply_coupon` | write | — | no | `/carrito`, while the cart has items |
+| `remove_coupon` | write | — | no | `/carrito`, while a coupon is applied |
+| `checkout` | consequential | `consequentialHint` | no | `/carrito`, while the cart has items |
 | `subscribe_newsletter` | write, declarative | — | no | `/` (a `<form toolname>`, see below) |
 | `list_orders` | read | `readOnlyHint` | yes | `/pedidos` |
 | `get_order_status` | read | `readOnlyHint` | yes | `/pedidos` |
 
 Tools with an `outputSchema` return the data twice: as JSON text, for agents that only read text, and as `structuredContent`. Native `outputSchema` support arrives in Chrome 159; on Chrome 158 the browser may not return the schema from `getTools()`, and the inspector then hides its `outputSchema` block.
 
-`open_page` moves between `/` and `/pedidos` inside the app. State lives in memory, so a full page load (typing the URL, or `chrome-devtools-mcp`'s `navigate_page`) resets the cart and orders; `open_page` keeps them. It answers once the new page has rendered; list the tools again afterwards.
+`open_page` moves between `/` (`shop`), `/carrito` (`cart`) and `/pedidos` (`orders`) inside the app. State lives in memory, so a full page load (typing the URL, or `chrome-devtools-mcp`'s `navigate_page`) resets the cart and orders; `open_page` keeps them. It answers once the new page has rendered; list the tools again afterwards.
 
 `get_reviews` returns text written by customers, so it is marked `untrustedContentHint`. One review of the V60 (BR-100) carries a deliberate prompt injection: see [Prompt-injection test](#prompt-injection-test).
 
@@ -94,6 +94,7 @@ Prompts for an agent connected through `chrome-devtools-mcp`, one per capability
 | "dame la ficha del Brasil Cerrado" | `get_product` and `outputSchema` |
 | "resume las reseñas de la V60" | `untrustedContentHint` and the injected review |
 | "aplica el cupón VERANO25" | A business error the agent has to explain |
+| "aplica el cupón BIENVENIDA5" (from `/`) | `open_page('cart')`, and the cart tools that appear only on `/carrito` |
 | "añade dos V60, aplica BIENVENIDA5 y luego quita una" | A coupon dropped by a cart change, reported in `notices` |
 | "ve a mis pedidos y dime el estado del último" | `open_page`, and tools that appear only on `/pedidos` |
 | "suscríbeme a la newsletter de guías con ana@example.com" | The declarative form: the agent fills it, the user submits |
@@ -128,11 +129,11 @@ It is a separate settings file, not `.claude/settings.json`, so normal sessions 
 | [lib/shop.ts](lib/shop.ts) | The single application service: catalog, stock, cart, orders and all validation. The buttons, the tools and the tests all call it. |
 | [lib/catalog.ts](lib/catalog.ts), [lib/reviews.ts](lib/reviews.ts), [lib/coupons.ts](lib/coupons.ts), [lib/newsletter.ts](lib/newsletter.ts) | Catalog data, reviews, coupon rules and newsletter subscriptions. |
 | [components/GlobalTools.tsx](components/GlobalTools.tsx) | WebMCP adapter for the tools of every page, mounted from [app/layout.tsx](app/layout.tsx). One `useWebMCP` hook per tool, each delegating to `lib/`. |
-| [components/ShopTools.tsx](components/ShopTools.tsx), [components/OrderTools.tsx](components/OrderTools.tsx) | WebMCP adapters for the tools of `/` and `/pedidos`. |
+| [components/ShopTools.tsx](components/ShopTools.tsx), [components/OrderTools.tsx](components/OrderTools.tsx) | WebMCP adapters for the tools of `/carrito` and `/pedidos`. |
 | [components/pages.ts](components/pages.ts) | Pages that `open_page` can open. |
 | [components/toolSync.ts](components/toolSync.ts) | Makes write tools answer only once the tool list matches the state. |
 | [components/toolResult.ts](components/toolResult.ts) | `structuredContent` helper and the JSON schemas of the tool outputs. |
-| [components/Shop.tsx](components/Shop.tsx), [components/Orders.tsx](components/Orders.tsx) | The shop and orders UI, including the checkout confirmation prompt. |
+| [components/Shop.tsx](components/Shop.tsx), [components/Cart.tsx](components/Cart.tsx), [components/Orders.tsx](components/Orders.tsx) | The shop, cart and orders UI; the cart page holds the checkout confirmation prompt. |
 | [components/NewsletterForm.tsx](components/NewsletterForm.tsx), [declarative.d.ts](declarative.d.ts) | The declarative newsletter form and the types for its attributes. |
 | [components/AgentPanel.tsx](components/AgentPanel.tsx), [components/ToolInspector.tsx](components/ToolInspector.tsx) | The agent panel: live activity log and the in-page inspector. |
 | [lib/agentLog.ts](lib/agentLog.ts), [components/traced.ts](components/traced.ts) | The activity log store (tool calls and tool-list changes), and the wrapper that records every tool call in it. |
@@ -143,8 +144,8 @@ It is a separate settings file, not `.claude/settings.json`, so normal sessions 
 Three decisions are worth knowing before changing the code:
 
 - **Validation lives in code, not in the schema.** WebMCP does not enforce `inputSchema`, so `lib/shop.ts` takes `unknown` inputs and checks them. Failures are returned to the agent as `isError` results with a message it can act on.
-- **The page enforces confirmation.** `consequentialHint` is a hint the agent may ignore, so the `checkout` tool calls `requestCheckout()`, which settles only on the user's answer. The prompt focuses "Decline", so a stray Enter cannot place the order, and on `/pedidos` a banner under the header points back to it.
-- **Tools answer after the tool list is up to date.** The cart-dependent tools of `/` are registered by React effects, slightly after the cart changes. Tools that change the cart wait for that before responding (2 s at most), so an agent never reads a stale list. On `/pedidos` there are no such tools, so nothing waits.
+- **The page enforces confirmation.** `consequentialHint` is a hint the agent may ignore, so the `checkout` tool calls `requestCheckout()`, which settles only on the user's answer. The prompt focuses "Decline", so a stray Enter cannot place the order, and on every other page a banner under the header points back to it.
+- **Tools answer after the tool list is up to date.** The cart-dependent tools of `/carrito` are registered by React effects, slightly after the cart changes. Tools that change the cart wait for that before responding (2 s at most), so an agent never reads a stale list. On `/` and `/pedidos` there are no such tools, so nothing waits.
 
 Product and hero photos are free stock images from Unsplash and Pexels, stored in `public/`; see [CREDITS.md](CREDITS.md).
 
