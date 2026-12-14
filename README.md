@@ -15,7 +15,14 @@ npm run dev -- --port 3411
 
 Open <http://localhost:3411>. The port is not special, but [.mcp.json](.mcp.json) and the examples below assume 3411.
 
-The UI is in Spanish. Tool names, descriptions and error messages are in English because agents read them.
+### Languages
+
+The shop runs in Spanish or English. Switch with the **ES | EN** buttons in the header; the switch is instant and keeps the cart and orders. The choice is remembered in the browser, and a `lang` query parameter forces it, so each talk can open straight in its language:
+
+- Spanish: <http://localhost:3411/?lang=es>
+- English: <http://localhost:3411/?lang=en>
+
+The UI, product data and reviews follow the language, and so do the data the tools return (product names, descriptions, reviews), so the agent's answers match the screen. Searches match product names in both languages. Tool names, descriptions, schemas, errors and notices stay in English in both modes, because agents read them. The page is rendered in Spanish on the server and switches right after loading, so `?lang=en` shows Spanish for an instant.
 
 ## Tools
 
@@ -120,6 +127,7 @@ It is a separate settings file, not `.claude/settings.json`, so normal sessions 
 | [components/NewsletterForm.tsx](components/NewsletterForm.tsx), [declarative.d.ts](declarative.d.ts) | The declarative newsletter form and the types for its attributes. |
 | [components/AgentPanel.tsx](components/AgentPanel.tsx), [components/ToolInspector.tsx](components/ToolInspector.tsx) | The agent panel: live activity log and the in-page inspector. |
 | [lib/agentLog.ts](lib/agentLog.ts), [components/traced.ts](components/traced.ts) | The activity log store, and the wrapper that records every tool call in it. |
+| [lib/i18n/](lib/i18n/), [components/LocaleSwitch.tsx](components/LocaleSwitch.tsx) | Active language store, UI dictionary (`es` and `en` with the same keys), number and date formatting, English catalog and reviews, and the header switch. |
 | [instrumentation-client.ts](instrumentation-client.ts) | Loads the polyfill before hydration. It never replaces a native implementation. |
 
 Three decisions are worth knowing before changing the code:
