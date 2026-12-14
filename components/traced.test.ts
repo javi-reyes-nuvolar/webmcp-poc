@@ -31,9 +31,9 @@ describe("traced", () => {
     const run = traced("checkout", () => new Promise<string>((resolve) => (release = () => resolve("DEMO-0001"))));
     const result = run({}, options);
     await Promise.resolve();
-    expect(log.getEntries()[0].status).toBe("pending");
+    expect(log.getEntries().filter(log.isCall)[0].status).toBe("pending");
     release();
     await result;
-    expect(log.getEntries()[0].status).toBe("ok");
+    expect(log.getEntries().filter(log.isCall)[0].status).toBe("ok");
   });
 });

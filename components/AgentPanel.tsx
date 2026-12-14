@@ -5,7 +5,7 @@
 // mounted when closed, because it hosts the tools of every page.
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { clearEntries, getEntries, getServerEntries, subscribe, type CallEntry } from "@/lib/agentLog";
+import { clearEntries, getEntries, getServerEntries, isCall, subscribe, type CallEntry } from "@/lib/agentLog";
 import { formatTime } from "@/lib/i18n/format";
 import { useLocale } from "@/lib/i18n/locale";
 import { usePlural, useT } from "@/lib/i18n/messages";
@@ -21,7 +21,8 @@ export function AgentPanel() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("activity");
   const entries = useSyncExternalStore(subscribe, getEntries, getServerEntries);
-  const pending = entries.filter((e) => e.status === "pending").length;
+  const calls = entries.filter(isCall);
+  const pending = calls.filter((e) => e.status === "pending").length;
   const t = useT();
   const tp = usePlural();
 
@@ -85,7 +86,7 @@ export function AgentPanel() {
 
         <div className={styles.panelBody}>
           <div hidden={tab !== "activity"}>
-            <ActivityLog entries={entries} />
+            <ActivityLog entries={calls} />
           </div>
           <div hidden={tab !== "tools"}>
             <ToolInspector />

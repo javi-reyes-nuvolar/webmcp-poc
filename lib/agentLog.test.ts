@@ -11,12 +11,12 @@ describe("agent activity log", () => {
   it("records a call as pending and then as done, newest first", () => {
     const finishFirst = log.startCall("search_products", {});
     log.startCall("get_cart", undefined);
-    expect(log.getEntries().map((e) => [e.tool, e.status])).toEqual([
+    expect(log.getEntries().filter(log.isCall).map((e) => [e.tool, e.status])).toEqual([
       ["get_cart", "pending"],
       ["search_products", "pending"],
     ]);
     finishFirst({ ok: true, output: { products: [] } });
-    const first = log.getEntries()[1];
+    const first = log.getEntries().filter(log.isCall)[1];
     expect(first).toMatchObject({ tool: "search_products", status: "ok", output: '{"products":[]}' });
     expect(first.durationMs).toBeGreaterThanOrEqual(0);
   });
@@ -33,7 +33,7 @@ describe("agent activity log", () => {
   it("keeps the latest 50 calls", () => {
     for (let i = 0; i < 55; i++) log.startCall(`tool_${i}`, {});
     expect(log.getEntries()).toHaveLength(50);
-    expect(log.getEntries()[0].tool).toBe("tool_54");
+    expect(log.getEntries().filter(log.isCall)[0].tool).toBe("tool_54");
   });
 
   it("notifies subscribers and returns a stable snapshot between changes", () => {
@@ -55,6 +55,30 @@ describe("agent activity log", () => {
       ok: true,
       output: { content: [{ type: "text", text: "{}" }], structuredContent: { sku: "CF-300" } },
     });
-    expect(log.getEntries()[0].output).toBe('{"sku":"CF-300"}');
+    expect(log.getEntries().filter(log.isCall)[0].output).toBe('{"sku":"CF-300"}');
+  });
+});
+
+describe("tool-list changes", () => {
+  it("records a tools entry, newest first, and skips empty diffs", () => {
+    log.startCall("get_cart", undefined);
+    log.logToolChange(["checkout"], ["list_orders"]);
+    log.logToolChange([], []);
+    const [first, second] = log.getEntries();
+    expect(first).toMatchObject({ kind: "tools", added: ["checkout"], removed: ["list_orders"] });
+    expect(second).toMatchObject({ kind: "call", tool: "get_cart" });
+    expect(log.getEntries()).toHaveLength(2);
+  });
+});
+
+describe("onCallFinished", () => {
+  it("fires only for successful calls", () => {
+    const seen: string[] = [];
+    const stop = log.onCallFinished((entry) => seen.push(entry.tool));
+    log.startCall("add_to_cart", { sku: "GR-100" })({ ok: true, output: {} });
+    log.startCall("add_to_cart", { sku: "XX" })({ ok: false, output: "Unknown SKU" });
+    stop();
+    log.startCall("get_cart", {})({ ok: true, output: {} });
+    expect(seen).toEqual(["add_to_cart"]);
   });
 });

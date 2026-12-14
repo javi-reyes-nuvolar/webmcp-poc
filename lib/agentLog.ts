@@ -4,6 +4,7 @@
 
 export type CallStatus = "pending" | "ok" | "error";
 export type CallEntry = {
+  kind: "call";
   id: number;
   tool: string;
   /** Input as JSON text. */
@@ -15,9 +16,14 @@ export type CallEntry = {
   durationMs: number | null;
 };
 
+/** The page's tool list changed: tools that appeared and disappeared. */
+export type ToolsEntry = { kind: "tools"; id: number; added: string[]; removed: string[]; at: number };
+export type LogEntry = CallEntry | ToolsEntry;
+
 const MAX_ENTRIES = 50;
 
-let entries: readonly CallEntry[] = [];
+let entries: readonly LogEntry[] = [];
+const finishedListeners = new Set<(entry: CallEntry) => void>();
 let nextId = 1;
 const listeners = new Set<() => void>();
 
@@ -37,6 +43,7 @@ export function startCall(tool: string, input: unknown): (result: { ok: boolean;
   const id = nextId++;
   const startedAt = Date.now();
   const entry: CallEntry = {
+    kind: "call",
     id,
     tool,
     input: JSON.stringify(input ?? {}),
@@ -48,17 +55,36 @@ export function startCall(tool: string, input: unknown): (result: { ok: boolean;
   entries = [entry, ...entries].slice(0, MAX_ENTRIES);
   notify();
   return ({ ok, output }) => {
-    entries = entries.map((e) =>
-      e.id === id
-        ? { ...e, status: ok ? "ok" : "error", output: toText(output), durationMs: Date.now() - startedAt }
-        : e,
-    );
+    const done: CallEntry = {
+      ...entry,
+      status: ok ? "ok" : "error",
+      output: toText(output),
+      durationMs: Date.now() - startedAt,
+    };
+    entries = entries.map((e) => (e.id === id ? done : e));
     notify();
+    if (ok) finishedListeners.forEach((listener) => listener(done));
+  };
+}
+
+/** Records a change of the page's tool list; nothing when both lists are empty. */
+export function logToolChange(added: string[], removed: string[]) {
+  if (!added.length && !removed.length) return;
+  entries = [{ kind: "tools" as const, id: nextId++, added, removed, at: Date.now() }, ...entries].slice(0, MAX_ENTRIES);
+  notify();
+}
+
+/** Calls `listener` with every call that finishes successfully. */
+export function onCallFinished(listener: (entry: CallEntry) => void) {
+  finishedListeners.add(listener);
+  return () => {
+    finishedListeners.delete(listener);
   };
 }
 
 export const getEntries = () => entries;
-const NO_ENTRIES: readonly CallEntry[] = [];
+export const isCall = (entry: LogEntry): entry is CallEntry => entry.kind === "call";
+const NO_ENTRIES: readonly LogEntry[] = [];
 export const getServerEntries = () => NO_ENTRIES;
 
 export function subscribe(listener: () => void) {
