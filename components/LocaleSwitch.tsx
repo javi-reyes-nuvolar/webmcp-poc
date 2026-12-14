@@ -26,6 +26,7 @@ export function LocaleSwitch() {
 
   useEffect(() => {
     document.title = t("meta.title");
+    document.querySelector('meta[name="description"]')?.setAttribute("content", t("meta.description"));
   }, [t]);
 
   return (

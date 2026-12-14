@@ -6,11 +6,13 @@ import { type Locale, useLocale } from "./locale";
 
 export const es = {
   "meta.title": "Tostador · Café de especialidad",
+  "meta.description": "Tienda demo de café y equipo de preparación que expone sus acciones como herramientas WebMCP.",
   "locale.switch": "Idioma",
   "header.sections": "Secciones",
   "header.shop": "Tienda",
   "header.orders": "Mis pedidos",
-  "header.cartLabel": "Carrito: {n} artículos, {total}",
+  "header.cartLabel.one": "Carrito: {n} artículo, {total}",
+  "header.cartLabel.other": "Carrito: {n} artículos, {total}",
   "footer.note": "Tienda de demostración · sin pagos reales · prueba de concepto de WebMCP",
   "hero.eyebrow": "Tostado en pequeños lotes",
   "hero.title": "Café de especialidad, preparado a tu manera",
@@ -34,7 +36,6 @@ export const es = {
   "shop.inStock": "{n} en stock",
   "cart.title": "Tu carrito",
   "cart.empty": "Tu carrito está vacío.",
-  "cart.units": "{n} uds.",
   "cart.remove": "Quitar",
   "cart.removeLabel": "Quitar {name}",
   "cart.couponLabel": "Código de cupón",
@@ -53,7 +54,8 @@ export const es = {
   "coupon.CAFE10": "10 % de descuento en café",
   "coupon.VERANO25": "25 % en todo (campaña de verano)",
   "product.close": "Cerrar",
-  "product.reviewCount": "{rating} · {n} reseñas",
+  "product.reviewCount.one": "{rating} · {n} reseña",
+  "product.reviewCount.other": "{rating} · {n} reseñas",
   "product.origin": "Origen",
   "product.roast": "Tueste",
   "product.notes": "Notas de cata",
@@ -80,7 +82,8 @@ export const es = {
   "newsletter.submit": "Suscribirme",
   "newsletter.done": "Suscrito: {email}",
   "newsletter.byAgent": " (rellenado por un agente)",
-  "agent.calls": "{n} llamadas",
+  "agent.calls.one": "{n} llamada",
+  "agent.calls.other": "{n} llamadas",
   "agent.panel": "Panel del agente",
   "agent.title": "Agente · WebMCP",
   "agent.closePanel": "Cerrar panel",
@@ -113,11 +116,13 @@ export type MessageKey = keyof typeof es;
 
 export const en: Record<MessageKey, string> = {
   "meta.title": "Tostador · Specialty coffee",
+  "meta.description": "Demo shop for coffee and brewing gear that exposes its actions as WebMCP tools.",
   "locale.switch": "Language",
   "header.sections": "Sections",
   "header.shop": "Shop",
   "header.orders": "My orders",
-  "header.cartLabel": "Cart: {n} items, {total}",
+  "header.cartLabel.one": "Cart: {n} item, {total}",
+  "header.cartLabel.other": "Cart: {n} items, {total}",
   "footer.note": "Demo shop · no real payments · WebMCP proof of concept",
   "hero.eyebrow": "Roasted in small batches",
   "hero.title": "Specialty coffee, brewed your way",
@@ -141,7 +146,6 @@ export const en: Record<MessageKey, string> = {
   "shop.inStock": "{n} in stock",
   "cart.title": "Your cart",
   "cart.empty": "Your cart is empty.",
-  "cart.units": "{n} items",
   "cart.remove": "Remove",
   "cart.removeLabel": "Remove {name}",
   "cart.couponLabel": "Coupon code",
@@ -160,7 +164,8 @@ export const en: Record<MessageKey, string> = {
   "coupon.CAFE10": "10% off coffee",
   "coupon.VERANO25": "25% off everything (summer campaign)",
   "product.close": "Close",
-  "product.reviewCount": "{rating} · {n} reviews",
+  "product.reviewCount.one": "{rating} · {n} review",
+  "product.reviewCount.other": "{rating} · {n} reviews",
   "product.origin": "Origin",
   "product.roast": "Roast",
   "product.notes": "Tasting notes",
@@ -187,7 +192,8 @@ export const en: Record<MessageKey, string> = {
   "newsletter.submit": "Subscribe",
   "newsletter.done": "Subscribed: {email}",
   "newsletter.byAgent": " (filled in by an agent)",
-  "agent.calls": "{n} calls",
+  "agent.calls.one": "{n} call",
+  "agent.calls.other": "{n} calls",
   "agent.panel": "Agent panel",
   "agent.title": "Agent · WebMCP",
   "agent.closePanel": "Close panel",
@@ -222,6 +228,25 @@ export function t(locale: Locale, key: MessageKey, vars?: Record<string, string 
   const text = DICTIONARIES[locale][key];
   if (!vars) return text;
   return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
+}
+
+/** Message bases with `.one` and `.other` forms, e.g. `agent.calls`. */
+export type PluralKey = { [K in MessageKey]: K extends `${infer Base}.other` ? Base : never }[MessageKey];
+
+const pluralRules = { es: new Intl.PluralRules("es-ES"), en: new Intl.PluralRules("en-GB") };
+
+/** Plural message: picks the `.one` or `.other` form for `n` and fills `{n}` and `vars`. */
+export function tp(locale: Locale, key: PluralKey, n: number, vars: Record<string, string | number> = {}): string {
+  const form = pluralRules[locale].select(n) === "one" ? "one" : "other";
+  return t(locale, `${key}.${form}` as MessageKey, { ...vars, n });
+}
+
+export function usePlural() {
+  const locale = useLocale();
+  return useCallback(
+    (key: PluralKey, n: number, vars?: Record<string, string | number>) => tp(locale, key, n, vars),
+    [locale],
+  );
 }
 
 export function useT() {

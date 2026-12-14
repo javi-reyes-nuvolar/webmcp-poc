@@ -8,7 +8,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearEntries, getEntries, getServerEntries, subscribe, type CallEntry } from "@/lib/agentLog";
 import { formatTime } from "@/lib/i18n/format";
 import { useLocale } from "@/lib/i18n/locale";
-import { useT } from "@/lib/i18n/messages";
+import { usePlural, useT } from "@/lib/i18n/messages";
 import { GlobalTools } from "./GlobalTools";
 import { ToolInspector } from "./ToolInspector";
 import styles from "./agent.module.css";
@@ -23,6 +23,7 @@ export function AgentPanel() {
   const entries = useSyncExternalStore(subscribe, getEntries, getServerEntries);
   const pending = entries.filter((e) => e.status === "pending").length;
   const t = useT();
+  const tp = usePlural();
 
   useEffect(() => {
     if (!open) return;
@@ -44,7 +45,7 @@ export function AgentPanel() {
       >
         <span aria-hidden="true">🤖</span> WebMCP
         {entries.length > 0 && (
-          <span className={pending ? styles.fabBadgePending : styles.fabBadge} aria-label={t("agent.calls", { n: entries.length })}>
+          <span className={pending ? styles.fabBadgePending : styles.fabBadge} aria-label={tp("agent.calls", entries.length)}>
             {entries.length}
           </span>
         )}
@@ -97,12 +98,13 @@ export function AgentPanel() {
 
 function ActivityLog({ entries }: { entries: readonly CallEntry[] }) {
   const t = useT();
+  const tp = usePlural();
   const locale = useLocale();
   if (entries.length === 0) return <p className={styles.empty}>{t("agent.empty")}</p>;
   return (
     <>
       <div className={styles.logToolbar}>
-        <span>{t("agent.calls", { n: entries.length })}</span>
+        <span>{tp("agent.calls", entries.length)}</span>
         <button type="button" className={styles.linkButton} onClick={clearEntries}>
           {t("agent.clear")}
         </button>

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { formatPrice } from "@/lib/i18n/format";
 import { useLocale } from "@/lib/i18n/locale";
-import { useT } from "@/lib/i18n/messages";
+import { usePlural, useT } from "@/lib/i18n/messages";
 import { getServerState, getState, subscribe } from "@/lib/shop";
 import { LocaleSwitch } from "./LocaleSwitch";
 import styles from "@/app/page.module.css";
@@ -20,6 +20,7 @@ export function SiteHeader() {
   const { cart } = useSyncExternalStore(subscribe, getState, getServerState);
   const locale = useLocale();
   const t = useT();
+  const tp = usePlural();
   const total = formatPrice(locale, cart.total);
   const units = cart.lines.reduce((sum, line) => sum + line.qty, 0);
 
@@ -45,7 +46,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <LocaleSwitch />
-        <Link href="/#carrito" className={styles.cartPill} aria-label={t("header.cartLabel", { n: units, total })}>
+        <Link href="/#carrito" className={styles.cartPill} aria-label={tp("header.cartLabel", units, { total })}>
           <span aria-hidden="true">🛒</span>
           <span className={styles.cartCount}>{units}</span>
           <span className={styles.cartPillTotal}>{total}</span>

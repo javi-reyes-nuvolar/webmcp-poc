@@ -20,7 +20,7 @@ import {
 } from "@/lib/shop";
 import { formatDay, formatPrice, formatRating } from "@/lib/i18n/format";
 import { useLocale } from "@/lib/i18n/locale";
-import { type MessageKey, useT } from "@/lib/i18n/messages";
+import { type MessageKey, usePlural, useT } from "@/lib/i18n/messages";
 import { NewsletterForm } from "./NewsletterForm";
 import { ShopTools } from "./ShopTools";
 import styles from "@/app/page.module.css";
@@ -334,6 +334,7 @@ function ProductDetail({ product, onClose, onAdd }: { product: Product; onClose:
   const { averageRating, count, reviews } = getReviews(product.sku);
   const locale = useLocale();
   const t = useT();
+  const tp = usePlural();
   return (
     <div className={styles.dialogInner}>
       <button type="button" className={styles.dialogClose} onClick={onClose} aria-label={t("product.close")}>
@@ -350,7 +351,7 @@ function ProductDetail({ product, onClose, onAdd }: { product: Product; onClose:
         <div className={styles.cardMeta}>
           <Stars rating={averageRating} />
           <span className={styles.muted}>
-            {t("product.reviewCount", { rating: formatRating(locale, averageRating), n: count })}
+            {tp("product.reviewCount", count, { rating: formatRating(locale, averageRating) })}
           </span>
         </div>
         <p className={styles.dialogPrice}>{formatPrice(locale, product.price)}</p>
