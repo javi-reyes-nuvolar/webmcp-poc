@@ -24,6 +24,9 @@ const MAX_ENTRIES = 50;
 
 let entries: readonly LogEntry[] = [];
 const finishedListeners = new Set<(entry: CallEntry) => void>();
+/** Tool-list changes before this time are the fallout of a reset, not news. */
+let quietUntil = 0;
+const RESET_QUIET_MS = 400;
 let nextId = 1;
 const listeners = new Set<() => void>();
 
@@ -61,6 +64,7 @@ export function startCall(tool: string, input: unknown): (result: { ok: boolean;
       output: toText(output),
       durationMs: Date.now() - startedAt,
     };
+    // After a reset the entry is gone and stays gone.
     entries = entries.map((e) => (e.id === id ? done : e));
     notify();
     if (ok) finishedListeners.forEach((listener) => listener(done));
@@ -70,6 +74,7 @@ export function startCall(tool: string, input: unknown): (result: { ok: boolean;
 /** Records a change of the page's tool list; nothing when both lists are empty. */
 export function logToolChange(added: string[], removed: string[]) {
   if (!added.length && !removed.length) return;
+  if (Date.now() < quietUntil) return;
   entries = [{ kind: "tools" as const, id: nextId++, added, removed, at: Date.now() }, ...entries].slice(0, MAX_ENTRIES);
   notify();
 }
@@ -96,5 +101,16 @@ export function subscribe(listener: () => void) {
 
 export function clearEntries() {
   entries = [];
+  notify();
+}
+
+/**
+ * Empties the log for a demo reset. Calls still pending stay out when they
+ * settle, and the tool-list change the reset itself causes (cart emptied, so
+ * cart tools go) is not logged; calls made right after the reset are.
+ */
+export function resetLog() {
+  entries = [];
+  quietUntil = Date.now() + RESET_QUIET_MS;
   notify();
 }

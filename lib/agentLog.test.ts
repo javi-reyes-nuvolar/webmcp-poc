@@ -82,3 +82,23 @@ describe("onCallFinished", () => {
     expect(seen).toEqual(["add_to_cart"]);
   });
 });
+
+describe("resetLog", () => {
+  it("empties the log at once, keeps later calls and hides the reset's own fallout", () => {
+    vi.useFakeTimers();
+    try {
+      const finishPending = log.startCall("checkout", {});
+      log.resetLog();
+      expect(log.getEntries()).toEqual([]);
+      finishPending({ ok: false, output: "The demo was reset; the order was not placed." });
+      log.logToolChange([], ["checkout"]);
+      log.startCall("add_to_cart", { sku: "GR-100" });
+      expect(log.getEntries().map((e) => e.kind)).toEqual(["call"]);
+      vi.advanceTimersByTime(400);
+      log.logToolChange(["checkout"], []);
+      expect(log.getEntries().map((e) => e.kind)).toEqual(["tools", "call"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
