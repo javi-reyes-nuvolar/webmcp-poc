@@ -42,10 +42,10 @@ export function GlobalTools() {
   useWebMCP<Input>({
     name: "open_page",
     description:
-      "Opens a page of the shop inside the app, keeping the cart and orders: `shop` (catalog and cart) or `orders` (order history). Each page has its own tools, so list the tools again after calling this.",
+      "Opens a page of the shop inside the app, keeping the cart and orders: `shop` (catalog), `cart` (cart, coupons and checkout) or `orders` (order history). Each page has its own tools, so list the tools again after calling this.",
     inputSchema: {
       type: "object",
-      properties: { page: { type: "string", enum: ["shop", "orders"] } },
+      properties: { page: { type: "string", enum: ["shop", "orders", "cart"] } },
       required: ["page"],
     },
     annotations: { readOnlyHint: false, consequentialHint: false },
