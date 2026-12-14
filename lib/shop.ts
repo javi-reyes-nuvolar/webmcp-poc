@@ -372,6 +372,22 @@ export function declineCheckout() {
   commit();
 }
 
+/**
+ * Demo reset, for the agent panel: everything back to how the page loaded.
+ * The language is kept. A waiting checkout is rejected, so the agent learns
+ * why its order was not placed.
+ */
+export function resetShop() {
+  rejectPending("The demo was reset; the order was not placed.");
+  products = CATALOG;
+  quantities = new Map();
+  orders = [];
+  coupon = null;
+  notices = [];
+  orderCounter = 0;
+  commit();
+}
+
 // --- orders ------------------------------------------------------------------
 
 /** Demo fulfilment: the status follows from the time since the order was placed. */

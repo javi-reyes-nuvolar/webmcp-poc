@@ -578,3 +578,30 @@ describe("locale", () => {
     expect((await request).lines[0].name).toBe("Kōno hand grinder");
   });
 });
+
+describe("resetShop", () => {
+  it("brings the shop back to its load state", () => {
+    const fresh = shop.getState();
+    shop.addToCart("CF-100", 2);
+    shop.applyCoupon("CAFE10");
+    shop.checkout();
+    shop.addToCart("GR-100");
+    shop.resetShop();
+    const state = shop.getState();
+    expect(state.cart.lines).toEqual([]);
+    expect(state.cart.coupon).toBeNull();
+    expect(state.orders).toEqual([]);
+    expect(state.lastOrder).toBeNull();
+    expect(state.products).toEqual(fresh.products);
+    shop.addToCart("GR-100");
+    expect(shop.checkout().orderId).toBe("DEMO-0001");
+  });
+
+  it("rejects a waiting checkout", async () => {
+    shop.addToCart("GR-100");
+    const request = shop.requestCheckout();
+    shop.resetShop();
+    await expect(request).rejects.toThrow("The demo was reset; the order was not placed.");
+    expect(shop.getState().awaitingConfirmation).toBe(false);
+  });
+});
