@@ -13,3 +13,27 @@ export function requirePage(input: unknown): (typeof PAGES)[PageName] {
   }
   return PAGES[name as PageName];
 }
+
+/**
+ * Waits until the app reports arriving at `path` through `waiters`, then
+ * resolves one task later so `registerTool` calls made by the new page settle.
+ * Rejects with a `ShopError` (an `isError` result) after `timeoutMs`.
+ */
+export function waitForPath(waiters: Set<(path: string) => void>, path: string, timeoutMs: number): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      waiters.delete(waiter);
+    };
+    const waiter = (arrived: string) => {
+      if (arrived !== path) return;
+      stop();
+      setTimeout(() => resolve(`Opened ${path}. The tool list changed: list the tools again.`), 0);
+    };
+    const timer = setTimeout(() => {
+      stop();
+      reject(new ShopError(`Navigation to ${path} did not finish in ${timeoutMs / 1000} s. Call open_page again.`));
+    }, timeoutMs);
+    waiters.add(waiter);
+  });
+}

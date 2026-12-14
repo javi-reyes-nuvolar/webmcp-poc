@@ -11,7 +11,7 @@ import { useWebMCP } from "use-webmcp-tool";
 import { traced } from "./traced";
 import { addToCart, getProduct, getReviews, getState, searchProducts } from "@/lib/shop";
 import { CART_SCHEMA, PRODUCT_SCHEMA, PRODUCT_SUMMARY_SCHEMA, REVIEWS_SCHEMA, structured } from "./toolResult";
-import { requirePage } from "./pages";
+import { requirePage, waitForPath } from "./pages";
 import { settled } from "./toolSync";
 import { useT } from "@/lib/i18n/messages";
 import styles from "./agent.module.css";
@@ -27,8 +27,9 @@ const SEARCH_OUTPUT_SCHEMA = {
 const NAVIGATION_TIMEOUT_MS = 3000;
 
 export function GlobalTools() {
-  // open_page answers once the new route has rendered, so the page's own tools
-  // have started registering. Child effects run before this one.
+  // open_page answers once the new route has rendered. The page content comes
+  // before AgentPanel in app/layout.tsx, so it is a sibling, not a child: what
+  // lets its tools register first is the extra task in waitForPath.
   const router = useRouter();
   const pathname = usePathname();
   const currentPath = useRef(pathname);
@@ -53,20 +54,9 @@ export function GlobalTools() {
     execute: traced("open_page", (input) => {
       const path = requirePage(input?.page);
       if (currentPath.current === path) return `Already on ${path}.`;
-      return new Promise<string>((resolve) => {
-        const finish = (message: string) => {
-          clearTimeout(timer);
-          navigationWaiters.current.delete(waiter);
-          // One more task, so registerTool calls made by the new page settle.
-          setTimeout(() => resolve(message), 0);
-        };
-        const waiter = (arrived: string) => {
-          if (arrived === path) finish(`Opened ${path}. The tool list changed: list the tools again.`);
-        };
-        const timer = setTimeout(() => finish(`Navigation to ${path} did not finish in 3 s.`), NAVIGATION_TIMEOUT_MS);
-        navigationWaiters.current.add(waiter);
-        router.push(path);
-      });
+      const arrived = waitForPath(navigationWaiters.current, path, NAVIGATION_TIMEOUT_MS);
+      router.push(path);
+      return arrived;
     }),
   });
 
