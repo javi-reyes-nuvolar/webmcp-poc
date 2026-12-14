@@ -3,7 +3,7 @@
 // Relative import on purpose: Vitest does not resolve the `@/` alias.
 import { ShopError } from "../lib/errors";
 
-export const PAGES = { shop: "/", orders: "/pedidos" } as const;
+export const PAGES = { shop: "/", orders: "/pedidos", cart: "/carrito" } as const;
 export type PageName = keyof typeof PAGES;
 
 export function requirePage(input: unknown): (typeof PAGES)[PageName] {
