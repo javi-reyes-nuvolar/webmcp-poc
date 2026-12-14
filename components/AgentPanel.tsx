@@ -5,7 +5,7 @@
 // mounted when closed, because it hosts the tools of every page.
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { clearEntries, getEntries, getServerEntries, isCall, subscribe, type LogEntry } from "@/lib/agentLog";
+import { clearEntries, getEntries, getServerEntries, isCall, resetLog, subscribe, type LogEntry } from "@/lib/agentLog";
 import { resetShop } from "@/lib/shop";
 import { formatTime } from "@/lib/i18n/format";
 import { useLocale } from "@/lib/i18n/locale";
@@ -102,15 +102,9 @@ export function AgentPanel() {
   );
 }
 
-// Reset the shop first, then clear the log once the consequences have landed:
-// a waiting checkout's rejection is logged a few microtasks later, and the
-// tool list change caused by the emptied cart is logged after ToolChangeLog's
-// settle delay (150 ms).
-const RESET_SETTLE_MS = 400;
-
 function resetDemo() {
   resetShop();
-  setTimeout(clearEntries, RESET_SETTLE_MS);
+  resetLog();
 }
 
 function ActivityLog({ entries }: { entries: readonly LogEntry[] }) {
