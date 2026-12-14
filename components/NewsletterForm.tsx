@@ -39,7 +39,7 @@ export function NewsletterForm() {
   }
 
   return (
-    <section className={styles.newsletterBand} aria-labelledby="newsletter-title">
+    <section className={styles.newsletterBand} aria-labelledby="newsletter-title" data-agent="newsletter">
       <div className={styles.newsletterText}>
         <h2 id="newsletter-title" className={styles.sectionTitle}>
           {t("newsletter.title")}

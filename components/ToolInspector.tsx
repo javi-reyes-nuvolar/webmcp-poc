@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n/messages";
+import { watchTools } from "./modelContext";
 import styles from "./agent.module.css";
 
 // executeTool() resolves with the tool result serialized as a JSON string.
@@ -26,10 +27,6 @@ const pretty = (value: unknown) => (typeof value === "string" ? value : (JSON.st
 const isErrorResult = (value: unknown) =>
   typeof value === "object" && value !== null && (value as { isError?: unknown }).isError === true;
 
-// How long to wait for a late `document.modelContext` (extension or polyfill).
-const DETECT_INTERVAL_MS = 500;
-const DETECT_ATTEMPTS = 20;
-
 type LastRun = { tool: string; output: string; ok: boolean };
 
 export function ToolInspector() {
@@ -40,35 +37,7 @@ export function ToolInspector() {
   const [busy, setBusy] = useState(false);
   const t = useT();
 
-  useEffect(() => {
-    let cancelled = false;
-    let detach = () => {};
-    const attach = () => {
-      const context = document.modelContext;
-      if (!context) return false;
-      const refresh = () =>
-        context.getTools().then((list) => {
-          if (!cancelled) setTools(list);
-        });
-      context.addEventListener("toolchange", refresh);
-      detach = () => context.removeEventListener("toolchange", refresh);
-      refresh();
-      return true;
-    };
-    // The API can show up after hydration (extension or late polyfill); stop
-    // looking after 10 s, like use-webmcp-tool does.
-    let attempts = 0;
-    const timer = attach()
-      ? undefined
-      : setInterval(() => {
-          if (attach() || ++attempts >= DETECT_ATTEMPTS) clearInterval(timer);
-        }, DETECT_INTERVAL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-      detach();
-    };
-  }, []);
+  useEffect(() => watchTools(setTools), []);
 
   const current = tools.find((t) => t.name === selected) ?? tools[0];
 

@@ -42,12 +42,12 @@ export function Orders() {
           </Link>
         </div>
       ) : (
-        <ul className={styles.orders} data-testid="orders">
+        <ul className={styles.orders} data-testid="orders" data-agent="orders">
           {orders.map((order) => {
             const status = orderStatus(order.createdAt, now);
             const reached = STEPS.indexOf(status);
             return (
-              <li key={order.orderId} className={styles.orderCard}>
+              <li key={order.orderId} className={styles.orderCard} data-agent={`order:${order.orderId}`}>
                 <div className={styles.orderHead}>
                   <div>
                     <strong className={styles.orderId}>{order.orderId}</strong>

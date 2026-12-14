@@ -178,6 +178,56 @@
   opacity: 0.8;
 }
 
+.logActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.resetButton {
+  padding: 3px 10px;
+  border: 1px solid #5a473a;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.resetButton:hover {
+  border-color: #e9a46a;
+}
+
+.toolsEntry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border: 1px dashed #4a3a2e;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+}
+
+.toolsDiff {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toolAdded,
+.toolRemoved {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.toolAdded {
+  color: #7fd69a;
+}
+
+.toolRemoved {
+  color: #f0a39a;
+}
+
 .linkButton {
   border: none;
   background: none;
