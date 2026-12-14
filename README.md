@@ -135,7 +135,7 @@ It is a separate settings file, not `.claude/settings.json`, so normal sessions 
 Three decisions are worth knowing before changing the code:
 
 - **Validation lives in code, not in the schema.** WebMCP does not enforce `inputSchema`, so `lib/shop.ts` takes `unknown` inputs and checks them. Failures are returned to the agent as `isError` results with a message it can act on.
-- **The page enforces confirmation.** `consequentialHint` is a hint the agent may ignore, so the `checkout` tool calls `requestCheckout()`, which settles only on the user's answer.
+- **The page enforces confirmation.** `consequentialHint` is a hint the agent may ignore, so the `checkout` tool calls `requestCheckout()`, which settles only on the user's answer. The prompt focuses "Decline", so a stray Enter cannot place the order, and on `/pedidos` a banner under the header points back to it.
 - **Tools answer after the tool list is up to date.** The cart-dependent tools of `/` are registered by React effects, slightly after the cart changes. Tools that change the cart wait for that before responding (2 s at most), so an agent never reads a stale list. On `/pedidos` there are no such tools, so nothing waits.
 
 Product and hero photos are free stock images from Unsplash and Pexels, stored in `public/`; see [CREDITS.md](CREDITS.md).

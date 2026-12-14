@@ -165,6 +165,24 @@
   }
 }
 
+.pendingBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-top: 2px solid #e0a106;
+  background: #fff7e0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.pendingLink {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .cartCount {
   min-width: 20px;
   border-radius: 999px;
