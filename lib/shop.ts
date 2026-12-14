@@ -290,6 +290,8 @@ export function clearCart(): Cart {
 export function applyCoupon(codeInput: unknown): Cart {
   if (!quantities.size) throw new ShopError("The cart is empty.");
   const next = findCoupon(codeInput);
+  // Already applied: nothing changes, so a waiting checkout keeps waiting.
+  if (coupon?.code === next.code) return state.cart;
   const problem = couponProblem(next, buildLines(), categoryOf, Date.now());
   if (problem) throw new ShopError(problem.message);
   const replaced = coupon && coupon.code !== next.code ? [`Coupon ${next.code} replaced ${coupon.code}.`] : [];
