@@ -266,10 +266,11 @@ export function Shop() {
                   <strong id="confirm-title">{t("cart.agentTitle")}</strong>
                   <p id="confirm-text">{t("cart.agentText", { total: eur(cart.total) })}</p>
                   <div className={styles.actions}>
-                    <button type="button" className={styles.secondaryButton} onClick={act(declineCheckout)}>
+                    {/* Focus goes to the safe choice: a stray Enter must not place the agent's order. */}
+                    <button type="button" className={styles.secondaryButton} onClick={act(declineCheckout)} autoFocus>
                       {t("cart.decline")}
                     </button>
-                    <button type="button" className={styles.primaryButton} onClick={act(checkout)} autoFocus>
+                    <button type="button" className={styles.primaryButton} onClick={act(checkout)}>
                       {t("cart.confirm")}
                     </button>
                   </div>

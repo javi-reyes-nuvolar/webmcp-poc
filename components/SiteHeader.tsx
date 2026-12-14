@@ -17,7 +17,7 @@ const LINKS = [
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { cart } = useSyncExternalStore(subscribe, getState, getServerState);
+  const { cart, awaitingConfirmation } = useSyncExternalStore(subscribe, getState, getServerState);
   const locale = useLocale();
   const t = useT();
   const tp = usePlural();
@@ -52,6 +52,16 @@ export function SiteHeader() {
           <span className={styles.cartPillTotal}>{total}</span>
         </Link>
       </div>
+      {/* On / the cart shows the prompt itself; elsewhere the agent's checkout
+          would wait unseen, so point the user to it. */}
+      {awaitingConfirmation && pathname !== "/" && (
+        <div role="alert" className={styles.pendingBanner}>
+          <span>{t("banner.pending")}</span>
+          <Link href="/#carrito" className={styles.pendingLink}>
+            {t("banner.review")}
+          </Link>
+        </div>
+      )}
     </header>
   );
 }
