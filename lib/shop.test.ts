@@ -508,3 +508,57 @@ describe("store", () => {
     expect(shop.getServerState().cart.lines).toEqual([]);
   });
 });
+
+describe("locale", () => {
+  let locale: typeof import("./i18n/locale");
+  beforeEach(async () => {
+    locale = await import("./i18n/locale");
+  });
+
+  it("serves products and reviews in the active language", () => {
+    locale.setLocale("en");
+    expect(shop.getProduct("GR-100").name).toBe("Kōno hand grinder");
+    expect(shop.getReviews("GR-100").reviews[0].text).toMatch(/arm/);
+    expect(shop.getState().products[0].name).toBe("Kōno hand grinder");
+  });
+
+  it("matches search queries in either language", () => {
+    for (const lang of ["es", "en"] as const) {
+      locale.setLocale(lang);
+      expect(shop.searchProducts({ query: "molinillo" }).map((p) => p.sku)).toEqual(["GR-100", "GR-200"]);
+      expect(shop.searchProducts({ query: "grinder" }).map((p) => p.sku)).toEqual(["GR-100", "GR-200"]);
+    }
+  });
+
+  it("renames cart lines and order lines on a switch", () => {
+    shop.addToCart("GR-100");
+    shop.checkout();
+    shop.addToCart("CF-100");
+    locale.setLocale("en");
+    expect(shop.getState().cart.lines[0].name).toBe("Ethiopia Guji coffee 250 g");
+    expect(shop.getState().orders[0].lines[0].name).toBe("Kōno hand grinder");
+    expect(shop.listOrders()[0].lines[0].name).toBe("Kōno hand grinder");
+    expect(shop.getOrder("DEMO-0001").lines[0].name).toBe("Kōno hand grinder");
+  });
+
+  it("keeps a waiting checkout when the language changes", async () => {
+    shop.addToCart("GR-100");
+    const request = shop.requestCheckout();
+    let settled = false;
+    request.then(() => (settled = true), () => (settled = true));
+    locale.setLocale("en");
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(shop.getState().awaitingConfirmation).toBe(true);
+    shop.checkout();
+    await expect(request).resolves.toMatchObject({ orderId: "DEMO-0001" });
+  });
+
+  it("returns the placed order in the active language", async () => {
+    locale.setLocale("en");
+    shop.addToCart("GR-100");
+    const request = shop.requestCheckout();
+    expect(shop.checkout().lines[0].name).toBe("Kōno hand grinder");
+    expect((await request).lines[0].name).toBe("Kōno hand grinder");
+  });
+});

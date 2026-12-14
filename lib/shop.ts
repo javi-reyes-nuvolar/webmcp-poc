@@ -7,6 +7,8 @@ import { CATALOG, CATEGORIES, type Category, type Product, type ProductSummary }
 import { couponDiscount, couponProblem, findCoupon, type Coupon, type CouponProblem } from "./coupons";
 import { ShopError } from "./errors";
 import { REVIEWS, type Review } from "./reviews";
+import { PRODUCTS_EN, localizeProduct, localizeReview } from "./i18n/catalog-en";
+import { getLocale, subscribe as subscribeLocale, type Locale } from "./i18n/locale";
 
 export type { Category, Product, ProductSummary, Roast } from "./catalog";
 export type { Review } from "./reviews";
@@ -96,12 +98,28 @@ function buildCart(): Cart {
   };
 }
 
+// --- language ------------------------------------------------------------
+// Data is kept in Spanish; what the UI and the tools see is localised here.
+
+const lineName = (sku: string, locale: Locale) =>
+  locale === "en" ? PRODUCTS_EN[sku].name : CATALOG.find((p) => p.sku === sku)!.name;
+
+const localizeLines = (lines: CartLine[], locale: Locale) => lines.map((l) => ({ ...l, name: lineName(l.sku, locale) }));
+
+// Stored data is Spanish already, so Spanish returns the same objects.
+function localizeOrder<T extends Order>(order: T, locale: Locale): T {
+  return locale === "es" ? order : { ...order, lines: localizeLines(order.lines, locale) };
+}
+
 function commit() {
+  const locale = getLocale();
+  const cart = quantities.size || notices.length ? buildCart() : EMPTY_CART;
+  const localOrders = orders.map((o) => localizeOrder(o, locale));
   state = {
-    products,
-    cart: quantities.size || notices.length ? buildCart() : EMPTY_CART,
-    orders,
-    lastOrder: orders[0] ?? null,
+    products: locale === "es" ? products : products.map((p) => localizeProduct(p, locale)),
+    cart: locale === "es" ? cart : { ...cart, lines: localizeLines(cart.lines, locale) },
+    orders: localOrders,
+    lastOrder: localOrders[0] ?? null,
     awaitingConfirmation: pending !== null,
   };
   listeners.forEach((listener) => listener());
@@ -153,13 +171,18 @@ export function searchProducts(input: { query?: unknown; category?: unknown; max
     throw new ShopError("`maxPrice` must be a non-negative number.");
   }
   const needle = query?.trim().toLowerCase();
+  // Names match in both languages, whatever the page shows.
+  const matches = (p: Product) =>
+    [p.name, PRODUCTS_EN[p.sku].name, p.sku].some((text) => text.toLowerCase().includes(needle!));
+  const locale = getLocale();
   return products
     .filter(
       (p) =>
-        (!needle || p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle)) &&
+        (!needle || matches(p)) &&
         (!category || p.category === category) &&
         (maxPrice === undefined || p.price <= maxPrice),
     )
+    .map((p) => localizeProduct(p, locale))
     .map(({ sku, name, category, price, stock, roast }) => ({
       sku,
       name,
@@ -185,13 +208,13 @@ export function getReviews(skuInput: unknown, limitInput?: unknown): ReviewPage 
     sku: product.sku,
     averageRating: Math.round(average * 10) / 10,
     count: all.length,
-    reviews: all.slice(0, limit),
+    reviews: all.slice(0, limit).map((r) => localizeReview(r, getLocale())),
   };
 }
 
 /** Full details of one product, with its live stock. */
 export function getProduct(skuInput: unknown): Product {
-  return requireSku(skuInput);
+  return localizeProduct(requireSku(skuInput), getLocale());
 }
 
 // Every cart change below rejects a waiting checkout request: the user must
@@ -289,7 +312,9 @@ export function removeCoupon(): Cart {
  */
 export function checkout(): Order {
   if (!quantities.size) throw new ShopError("The cart is empty.");
-  const { lines, subtotal, discount, total } = state.cart;
+  // Lines from buildLines keep the stored Spanish names; reads localise them.
+  const { subtotal, discount, total } = state.cart;
+  const lines = buildLines();
   const order: Order = {
     orderId: `DEMO-${String(++orderCounter).padStart(4, "0")}`,
     createdAt: Date.now(),
@@ -307,8 +332,9 @@ export function checkout(): Order {
   const confirmed = pending;
   pending = null;
   commit();
-  confirmed?.resolve(order);
-  return order;
+  const placed = state.lastOrder!;
+  confirmed?.resolve(placed);
+  return placed;
 }
 
 /**
@@ -354,7 +380,10 @@ export function orderStatus(createdAt: number, now: number): OrderStatus {
   return "shipped";
 }
 
-const withStatus = (order: Order, now: number): OrderView => ({ ...order, status: orderStatus(order.createdAt, now) });
+const withStatus = (order: Order, now: number): OrderView => ({
+  ...localizeOrder(order, getLocale()),
+  status: orderStatus(order.createdAt, now),
+});
 
 export function listOrders(): OrderView[] {
   const now = Date.now();
@@ -370,3 +399,7 @@ export function getOrder(orderIdInput: unknown): OrderView {
   if (!order) throw new ShopError(`Unknown order "${orderIdInput}". Call list_orders to see the user's orders.`);
   return withStatus(order, Date.now());
 }
+
+// A language switch re-renders the shop data but is not a cart change: a
+// waiting checkout stays waiting.
+subscribeLocale(commit);
