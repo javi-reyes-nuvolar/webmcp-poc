@@ -6,20 +6,23 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearEntries, getEntries, getServerEntries, subscribe, type CallEntry } from "@/lib/agentLog";
+import { formatTime } from "@/lib/i18n/format";
+import { useLocale } from "@/lib/i18n/locale";
+import { useT } from "@/lib/i18n/messages";
 import { GlobalTools } from "./GlobalTools";
 import { ToolInspector } from "./ToolInspector";
 import styles from "./agent.module.css";
 
 type Tab = "activity" | "tools";
 
-const time = new Intl.DateTimeFormat("es-ES", { timeStyle: "medium" });
-const STATUS_LABEL = { pending: "esperando", ok: "ok", error: "error" } as const;
+const STATUS_KEY = { pending: "agent.pending", ok: "agent.ok", error: "agent.failed" } as const;
 
 export function AgentPanel() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("activity");
   const entries = useSyncExternalStore(subscribe, getEntries, getServerEntries);
   const pending = entries.filter((e) => e.status === "pending").length;
+  const t = useT();
 
   useEffect(() => {
     if (!open) return;
@@ -41,24 +44,24 @@ export function AgentPanel() {
       >
         <span aria-hidden="true">🤖</span> WebMCP
         {entries.length > 0 && (
-          <span className={pending ? styles.fabBadgePending : styles.fabBadge} aria-label={`${entries.length} llamadas`}>
+          <span className={pending ? styles.fabBadgePending : styles.fabBadge} aria-label={t("agent.calls", { n: entries.length })}>
             {entries.length}
           </span>
         )}
       </button>
 
-      <aside id="agent-panel" className={open ? styles.panelOpen : styles.panel} aria-label="Panel del agente" aria-hidden={!open}>
+      <aside id="agent-panel" className={open ? styles.panelOpen : styles.panel} aria-label={t("agent.panel")} aria-hidden={!open}>
         <div className={styles.panelHeader}>
           <div>
-            <h2 className={styles.panelTitle}>Agente · WebMCP</h2>
+            <h2 className={styles.panelTitle}>{t("agent.title")}</h2>
             <GlobalTools />
           </div>
-          <button type="button" className={styles.close} onClick={() => setOpen(false)} aria-label="Cerrar panel">
+          <button type="button" className={styles.close} onClick={() => setOpen(false)} aria-label={t("agent.closePanel")}>
             ✕
           </button>
         </div>
 
-        <div role="tablist" aria-label="Vistas del panel" className={styles.tabs}>
+        <div role="tablist" aria-label={t("agent.views")} className={styles.tabs}>
           <button
             type="button"
             role="tab"
@@ -66,7 +69,7 @@ export function AgentPanel() {
             className={tab === "activity" ? styles.tabActive : styles.tab}
             onClick={() => setTab("activity")}
           >
-            Actividad {entries.length > 0 && <span className={styles.tabCount}>{entries.length}</span>}
+            {t("agent.activity")} {entries.length > 0 && <span className={styles.tabCount}>{entries.length}</span>}
           </button>
           <button
             type="button"
@@ -75,7 +78,7 @@ export function AgentPanel() {
             className={tab === "tools" ? styles.tabActive : styles.tab}
             onClick={() => setTab("tools")}
           >
-            Herramientas
+            {t("agent.tools")}
           </button>
         </div>
 
@@ -93,19 +96,15 @@ export function AgentPanel() {
 }
 
 function ActivityLog({ entries }: { entries: readonly CallEntry[] }) {
-  if (entries.length === 0) {
-    return (
-      <p className={styles.empty}>
-        Aún no hay llamadas. Cuando un agente use las herramientas de la página, aparecerán aquí en directo.
-      </p>
-    );
-  }
+  const t = useT();
+  const locale = useLocale();
+  if (entries.length === 0) return <p className={styles.empty}>{t("agent.empty")}</p>;
   return (
     <>
       <div className={styles.logToolbar}>
-        <span>{entries.length} llamadas</span>
+        <span>{t("agent.calls", { n: entries.length })}</span>
         <button type="button" className={styles.linkButton} onClick={clearEntries}>
-          Limpiar
+          {t("agent.clear")}
         </button>
       </div>
       <ol className={styles.log} aria-live="polite">
@@ -115,18 +114,18 @@ function ActivityLog({ entries }: { entries: readonly CallEntry[] }) {
               <summary>
                 <span className={styles[`dot_${entry.status}`]} aria-hidden="true" />
                 <code className={styles.logTool}>{entry.tool}</code>
-                <span className={styles[`status_${entry.status}`]}>{STATUS_LABEL[entry.status]}</span>
+                <span className={styles[`status_${entry.status}`]}>{t(STATUS_KEY[entry.status])}</span>
                 <span className={styles.logMeta}>
-                  {time.format(entry.startedAt)}
+                  {formatTime(locale, entry.startedAt)}
                   {entry.durationMs !== null && ` · ${entry.durationMs} ms`}
                 </span>
               </summary>
               <div className={styles.logDetail}>
-                <span className={styles.logLabel}>Entrada</span>
+                <span className={styles.logLabel}>{t("agent.input")}</span>
                 <pre>{entry.input}</pre>
                 {entry.status !== "pending" && (
                   <>
-                    <span className={styles.logLabel}>{entry.status === "ok" ? "Resultado" : "Error"}</span>
+                    <span className={styles.logLabel}>{entry.status === "ok" ? t("agent.result") : t("agent.error")}</span>
                     <pre>{entry.output}</pre>
                   </>
                 )}

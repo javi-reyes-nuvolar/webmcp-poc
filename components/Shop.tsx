@@ -18,25 +18,25 @@ import {
   type Category,
   type Product,
 } from "@/lib/shop";
+import { formatDay, formatPrice, formatRating } from "@/lib/i18n/format";
+import { useLocale } from "@/lib/i18n/locale";
+import { type MessageKey, useT } from "@/lib/i18n/messages";
 import { NewsletterForm } from "./NewsletterForm";
 import { ShopTools } from "./ShopTools";
 import styles from "@/app/page.module.css";
 
-const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
-const ROAST_LABEL = { light: "Tueste claro", medium: "Tueste medio", dark: "Tueste oscuro" } as const;
-const CATEGORY_LABEL: Record<Category, string> = {
-  coffee: "Café",
-  brewer: "Cafeteras",
-  grinder: "Molinillos",
-  accessory: "Accesorios",
-};
+const roastKey = (roast: NonNullable<Product["roast"]>) => `roast.${roast}` as const;
+const categoryKey = (category: "all" | Category) => `category.${category}` as const;
+const couponKey = (code: string) => `coupon.${code}` as MessageKey;
 const FILTERS: readonly ("all" | Category)[] = ["all", "coffee", "brewer", "grinder", "accessory"];
 
 const productImage = (sku: string) => `/products/${sku}.jpg`;
 
 function Stars({ rating }: { rating: number }) {
+  const t = useT();
+  const locale = useLocale();
   return (
-    <span className={styles.stars} aria-label={`${rating} de 5 estrellas`}>
+    <span className={styles.stars} aria-label={t("shop.stars", { rating: formatRating(locale, rating) })}>
       {"★".repeat(Math.round(rating))}
       <span className={styles.starsOff}>{"★".repeat(5 - Math.round(rating))}</span>
     </span>
@@ -49,6 +49,9 @@ export function Shop() {
   const [couponCode, setCouponCode] = useState("");
   const [filter, setFilter] = useState<"all" | Category>("all");
   const [detailSku, setDetailSku] = useState<string | null>(null);
+  const locale = useLocale();
+  const t = useT();
+  const eur = (amount: number) => formatPrice(locale, amount);
 
   // UI buttons call the same service functions as the WebMCP tools.
   const act = (action: () => unknown) => () => {
@@ -70,13 +73,11 @@ export function Shop() {
         <Image src="/hero.jpg" alt="" fill priority sizes="100vw" className={styles.heroImage} />
         <div className={styles.heroOverlay} />
         <div className={styles.heroText}>
-          <p className={styles.eyebrow}>Tostado en pequeños lotes</p>
-          <h1 className={styles.heroTitle}>Café de especialidad, preparado a tu manera</h1>
-          <p className={styles.heroLead}>
-            Granos frescos de origen único y el equipo justo para sacarles todo el sabor: molinillos, goteros y prensas.
-          </p>
+          <p className={styles.eyebrow}>{t("hero.eyebrow")}</p>
+          <h1 className={styles.heroTitle}>{t("hero.title")}</h1>
+          <p className={styles.heroLead}>{t("hero.lead")}</p>
           <a href="#catalogo" className={styles.heroCta}>
-            Ver catálogo
+            {t("hero.cta")}
           </a>
         </div>
       </section>
@@ -85,9 +86,9 @@ export function Shop() {
         <section id="catalogo" aria-labelledby="catalog-title" className={styles.catalog}>
           <div className={styles.sectionHead}>
             <h2 id="catalog-title" className={styles.sectionTitle}>
-              Catálogo
+              {t("shop.catalog")}
             </h2>
-            <div className={styles.filters} role="group" aria-label="Filtrar por categoría">
+            <div className={styles.filters} role="group" aria-label={t("shop.filter")}>
               {FILTERS.map((value) => (
                 <button
                   key={value}
@@ -96,7 +97,7 @@ export function Shop() {
                   aria-pressed={filter === value}
                   onClick={() => setFilter(value)}
                 >
-                  {value === "all" ? "Todo" : CATEGORY_LABEL[value]}
+                  {t(categoryKey(value))}
                 </button>
               ))}
             </div>
@@ -112,7 +113,7 @@ export function Shop() {
                     type="button"
                     className={styles.cardMedia}
                     onClick={() => setDetailSku(product.sku)}
-                    aria-label={`Ver detalles de ${product.name}`}
+                    aria-label={t("shop.details", { name: product.name })}
                   >
                     <Image
                       src={productImage(product.sku)}
@@ -121,10 +122,10 @@ export function Shop() {
                       sizes="(max-width: 700px) 100vw, (max-width: 1200px) 50vw, 300px"
                       className={styles.cardImage}
                     />
-                    {soldOut && <span className={styles.soldOut}>Agotado</span>}
+                    {soldOut && <span className={styles.soldOut}>{t("shop.soldOut")}</span>}
                   </button>
                   <div className={styles.cardBody}>
-                    <span className={styles.cardCategory}>{CATEGORY_LABEL[product.category]}</span>
+                    <span className={styles.cardCategory}>{t(categoryKey(product.category))}</span>
                     <h3 className={styles.cardTitle}>
                       <button type="button" className={styles.cardTitleButton} onClick={() => setDetailSku(product.sku)}>
                         {product.name}
@@ -133,23 +134,23 @@ export function Shop() {
                     <div className={styles.cardMeta}>
                       <Stars rating={averageRating} />
                       <span className={styles.muted}>
-                        {averageRating.toLocaleString("es-ES")} ({count})
+                        {formatRating(locale, averageRating)} ({count})
                       </span>
-                      {product.roast && <span className={styles.roast}>{ROAST_LABEL[product.roast]}</span>}
+                      {product.roast && <span className={styles.roast}>{t(roastKey(product.roast))}</span>}
                     </div>
                     <div className={styles.cardFoot}>
-                      <span className={styles.price}>{eur.format(product.price)}</span>
+                      <span className={styles.price}>{eur(product.price)}</span>
                       <button
                         type="button"
                         className={styles.addButton}
                         onClick={act(() => addToCart(product.sku, 1))}
                         disabled={soldOut}
                       >
-                        {soldOut ? "Agotado" : "Añadir"}
+                        {soldOut ? t("shop.soldOut") : t("shop.add")}
                       </button>
                     </div>
                     <span className={styles.stock}>
-                      {soldOut ? "Sin stock" : `${product.stock} en stock`} · {product.sku}
+                      {soldOut ? t("shop.noStock") : t("shop.inStock", { n: product.stock })} · {product.sku}
                     </span>
                   </div>
                 </li>
@@ -160,7 +161,7 @@ export function Shop() {
 
         <aside id="carrito" aria-labelledby="cart-title" className={styles.cart}>
           <h2 id="cart-title" className={styles.cartTitle}>
-            Tu carrito
+            {t("cart.title")}
           </h2>
           {error && (
             <p role="alert" className={styles.alert}>
@@ -173,7 +174,7 @@ export function Shop() {
             </p>
           )}
           {cart.lines.length === 0 ? (
-            <p className={styles.cartEmpty}>Tu carrito está vacío.</p>
+            <p className={styles.cartEmpty}>{t("cart.empty")}</p>
           ) : (
             <>
               <ul className={styles.cartLines} data-testid="cart-lines">
@@ -185,18 +186,18 @@ export function Shop() {
                     <div className={styles.cartLineText}>
                       <strong>{line.name}</strong>
                       <span className={styles.muted}>
-                        {line.qty} × {eur.format(line.unitPrice)}
+                        {line.qty} × {eur(line.unitPrice)}
                       </span>
                     </div>
                     <div className={styles.cartLineEnd}>
-                      <span>{eur.format(line.lineTotal)}</span>
+                      <span>{eur(line.lineTotal)}</span>
                       <button
                         type="button"
                         className={styles.linkButton}
                         onClick={act(() => removeFromCart(line.sku))}
-                        aria-label={`Quitar ${line.name}`}
+                        aria-label={t("cart.removeLabel", { name: line.name })}
                       >
-                        Quitar
+                        {t("cart.remove")}
                       </button>
                     </div>
                   </li>
@@ -214,17 +215,17 @@ export function Shop() {
                 }}
               >
                 <label htmlFor="coupon-code" className={styles.visuallyHidden}>
-                  Código de cupón
+                  {t("cart.couponLabel")}
                 </label>
                 <input
                   id="coupon-code"
                   value={couponCode}
                   onChange={(event) => setCouponCode(event.target.value)}
-                  placeholder="Código de cupón"
+                  placeholder={t("cart.couponLabel")}
                   autoComplete="off"
                 />
                 <button type="submit" className={styles.secondaryButton}>
-                  Aplicar
+                  {t("cart.apply")}
                 </button>
               </form>
 
@@ -232,23 +233,23 @@ export function Shop() {
                 {cart.coupon && (
                   <>
                     <div>
-                      <dt>Subtotal</dt>
-                      <dd>{eur.format(cart.subtotal)}</dd>
+                      <dt>{t("cart.subtotal")}</dt>
+                      <dd>{eur(cart.subtotal)}</dd>
                     </div>
                     <div className={styles.discountRow} data-testid="cart-coupon">
-                      <dt>
+                      <dt title={t(couponKey(cart.coupon.code))}>
                         {cart.coupon.code}{" "}
                         <button type="button" className={styles.linkButton} onClick={act(removeCoupon)}>
-                          Quitar
+                          {t("cart.remove")}
                         </button>
                       </dt>
-                      <dd>−{eur.format(cart.discount)}</dd>
+                      <dd>−{eur(cart.discount)}</dd>
                     </div>
                   </>
                 )}
                 <div className={styles.totalRow}>
-                  <dt>Total</dt>
-                  <dd data-testid="cart-total">{eur.format(cart.total)}</dd>
+                  <dt>{t("cart.total")}</dt>
+                  <dd data-testid="cart-total">{eur(cart.total)}</dd>
                 </div>
               </dl>
 
@@ -262,35 +263,33 @@ export function Shop() {
                   className={styles.confirm}
                   data-testid="checkout-confirm"
                 >
-                  <strong id="confirm-title">🤖 Un agente quiere finalizar este pedido</strong>
-                  <p id="confirm-text">
-                    Revisa las líneas y el total ({eur.format(cart.total)}). No se crea ningún pedido hasta que confirmes.
-                  </p>
+                  <strong id="confirm-title">{t("cart.agentTitle")}</strong>
+                  <p id="confirm-text">{t("cart.agentText", { total: eur(cart.total) })}</p>
                   <div className={styles.actions}>
                     <button type="button" className={styles.secondaryButton} onClick={act(declineCheckout)}>
-                      Rechazar
+                      {t("cart.decline")}
                     </button>
                     <button type="button" className={styles.primaryButton} onClick={act(checkout)} autoFocus>
-                      Confirmar pedido
+                      {t("cart.confirm")}
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className={styles.actions}>
                   <button type="button" className={styles.secondaryButton} onClick={act(clearCart)}>
-                    Vaciar
+                    {t("cart.clear")}
                   </button>
                   <button type="button" className={styles.primaryButton} onClick={act(checkout)}>
-                    Finalizar pedido
+                    {t("cart.checkout")}
                   </button>
                 </div>
               )}
-              <p className={styles.demoNote}>Demo: no se realiza ningún pago.</p>
+              <p className={styles.demoNote}>{t("cart.demoNote")}</p>
             </>
           )}
           {lastOrder && (
             <p className={styles.success} data-testid="last-order">
-              Pedido {lastOrder.orderId} creado · {eur.format(lastOrder.total)}
+              {t("cart.placed", { id: lastOrder.orderId, total: eur(lastOrder.total) })}
             </p>
           )}
         </aside>
@@ -333,71 +332,73 @@ function ProductDetail({ product, onClose, onAdd }: { product: Product; onClose:
   // Reviews are static data, so reading them during render is safe. React
   // escapes the text, which is written by customers.
   const { averageRating, count, reviews } = getReviews(product.sku);
+  const locale = useLocale();
+  const t = useT();
   return (
     <div className={styles.dialogInner}>
-      <button type="button" className={styles.dialogClose} onClick={onClose} aria-label="Cerrar">
+      <button type="button" className={styles.dialogClose} onClick={onClose} aria-label={t("product.close")}>
         ✕
       </button>
       <div className={styles.dialogMedia}>
         <Image src={productImage(product.sku)} alt={product.name} fill sizes="(max-width: 800px) 100vw, 420px" className={styles.cardImage} />
       </div>
       <div className={styles.dialogBody}>
-        <span className={styles.cardCategory}>{CATEGORY_LABEL[product.category]}</span>
+        <span className={styles.cardCategory}>{t(categoryKey(product.category))}</span>
         <h2 id="product-dialog-title" className={styles.dialogTitle}>
           {product.name}
         </h2>
         <div className={styles.cardMeta}>
           <Stars rating={averageRating} />
           <span className={styles.muted}>
-            {averageRating.toLocaleString("es-ES")} · {count} reseñas
+            {t("product.reviewCount", { rating: formatRating(locale, averageRating), n: count })}
           </span>
         </div>
-        <p className={styles.dialogPrice}>{eur.format(product.price)}</p>
+        <p className={styles.dialogPrice}>{formatPrice(locale, product.price)}</p>
         <p>{product.description}</p>
         <dl className={styles.specs}>
           {product.origin && (
             <div>
-              <dt>Origen</dt>
+              <dt>{t("product.origin")}</dt>
               <dd>{product.origin}</dd>
             </div>
           )}
           {product.roast && (
             <div>
-              <dt>Tueste</dt>
-              <dd>{ROAST_LABEL[product.roast]}</dd>
+              <dt>{t("product.roast")}</dt>
+              <dd>{t(roastKey(product.roast))}</dd>
             </div>
           )}
           {product.tastingNotes && (
             <div>
-              <dt>Notas de cata</dt>
+              <dt>{t("product.notes")}</dt>
               <dd>{product.tastingNotes.join(", ")}</dd>
             </div>
           )}
           {product.brewMethods && (
             <div>
-              <dt>Métodos</dt>
+              <dt>{t("product.methods")}</dt>
               <dd>{product.brewMethods.join(", ")}</dd>
             </div>
           )}
           {product.specs && (
             <div>
-              <dt>Características</dt>
+              <dt>{t("product.specs")}</dt>
               <dd>{product.specs}</dd>
             </div>
           )}
         </dl>
         <button type="button" className={styles.primaryButton} onClick={onAdd} disabled={product.stock === 0}>
-          {product.stock === 0 ? "Agotado" : "Añadir al carrito"}
+          {product.stock === 0 ? t("shop.soldOut") : t("product.addToCart")}
         </button>
 
-        <h3 className={styles.reviewsTitle}>Reseñas</h3>
+        <h3 className={styles.reviewsTitle}>{t("product.reviews")}</h3>
         <ul className={styles.reviews}>
           {reviews.map((review) => (
             <li key={review.id}>
               <div className={styles.reviewHead}>
                 <Stars rating={review.rating} />
                 <strong>{review.author}</strong>
-                <span className={styles.muted}>{review.date}</span>
+                <span className={styles.muted}>{formatDay(locale, review.date)}</span>
               </div>
               <p>{review.text}</p>
             </li>

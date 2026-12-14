@@ -6,6 +6,7 @@
 // panel's activity log, because every tool is traced.
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/messages";
 import styles from "./agent.module.css";
 
 // executeTool() resolves with the tool result serialized as a JSON string.
@@ -37,6 +38,7 @@ export function ToolInspector() {
   const [input, setInput] = useState("{}");
   const [lastRun, setLastRun] = useState<LastRun | null>(null);
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     let cancelled = false;
@@ -77,7 +79,7 @@ export function ToolInspector() {
     try {
       parsed = JSON.parse(input || "{}");
     } catch {
-      setLastRun({ tool: current.name, output: "El input no es JSON válido", ok: false });
+      setLastRun({ tool: current.name, output: t("inspector.badJson"), ok: false });
       return;
     }
     setBusy(true);
@@ -94,12 +96,12 @@ export function ToolInspector() {
     setBusy(false);
   }
 
-  if (tools.length === 0) return <p className={styles.empty}>Sin herramientas registradas.</p>;
+  if (tools.length === 0) return <p className={styles.empty}>{t("inspector.none")}</p>;
 
   return (
     <div className={styles.inspector}>
       <p className={styles.hint}>
-        Lo que ve un agente en esta página: <code>document.modelContext.getTools()</code>.
+        {t("inspector.hint")} <code>document.modelContext.getTools()</code>.
       </p>
       <ul className={styles.toolList} data-testid="tool-list">
         {tools.map((tool) => (
@@ -115,9 +117,9 @@ export function ToolInspector() {
             >
               <code>{tool.name}</code>
               <span className={styles.tags}>
-                {tool.annotations?.readOnlyHint && <span className={styles.tag}>solo lectura</span>}
-                {tool.annotations?.consequentialHint && <span className={styles.tagWarn}>con consecuencias</span>}
-                {tool.annotations?.untrustedContentHint && <span className={styles.tagWarn}>contenido no fiable</span>}
+                {tool.annotations?.readOnlyHint && <span className={styles.tag}>{t("inspector.readOnly")}</span>}
+                {tool.annotations?.consequentialHint && <span className={styles.tagWarn}>{t("inspector.consequential")}</span>}
+                {tool.annotations?.untrustedContentHint && <span className={styles.tagWarn}>{t("inspector.untrusted")}</span>}
               </span>
             </button>
           </li>
@@ -139,10 +141,10 @@ export function ToolInspector() {
               <pre>{JSON.stringify(current.outputSchema, null, 2)}</pre>
             </details>
           )}
-          <label htmlFor="tool-input">Input (JSON)</label>
+          <label htmlFor="tool-input">{t("inspector.input")}</label>
           <textarea id="tool-input" rows={3} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
           <button type="button" className={styles.run} onClick={run} disabled={busy}>
-            {busy ? "Ejecutando…" : `Ejecutar ${current.name}`}
+            {busy ? t("inspector.running") : t("inspector.run", { tool: current.name })}
           </button>
           {lastRun && lastRun.tool === current.name && (
             <pre className={lastRun.ok ? styles.result : styles.resultError} data-testid="tool-result">

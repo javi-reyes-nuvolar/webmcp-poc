@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import { AgentPanel } from "@/components/AgentPanel";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 import styles from "./page.module.css";
@@ -20,12 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <SiteHeader />
         <div className={styles.content}>{children}</div>
-        <footer className={styles.footer}>
-          <div className={styles.footerInner}>
-            <span className={styles.brandSmall}>Tostador</span>
-            <span>Tienda de demostración · sin pagos reales · prueba de concepto de WebMCP</span>
-          </div>
-        </footer>
+        <SiteFooter />
         {/* Always mounted: it hosts the tools of every page and the activity log. */}
         <AgentPanel />
       </body>

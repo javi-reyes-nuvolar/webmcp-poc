@@ -3,18 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { formatPrice } from "@/lib/i18n/format";
+import { useLocale } from "@/lib/i18n/locale";
+import { useT } from "@/lib/i18n/messages";
 import { getServerState, getState, subscribe } from "@/lib/shop";
+import { LocaleSwitch } from "./LocaleSwitch";
 import styles from "@/app/page.module.css";
 
-const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
 const LINKS = [
-  { href: "/", label: "Tienda" },
-  { href: "/pedidos", label: "Mis pedidos" },
+  { href: "/", label: "header.shop" },
+  { href: "/pedidos", label: "header.orders" },
 ] as const;
 
 export function SiteHeader() {
   const pathname = usePathname();
   const { cart } = useSyncExternalStore(subscribe, getState, getServerState);
+  const locale = useLocale();
+  const t = useT();
+  const total = formatPrice(locale, cart.total);
   const units = cart.lines.reduce((sum, line) => sum + line.qty, 0);
 
   return (
@@ -26,7 +32,7 @@ export function SiteHeader() {
           </span>
           Tostador
         </Link>
-        <nav aria-label="Secciones" className={styles.nav}>
+        <nav aria-label={t("header.sections")} className={styles.nav}>
           {LINKS.map((link) => (
             <Link
               key={link.href}
@@ -34,14 +40,15 @@ export function SiteHeader() {
               className={pathname === link.href ? styles.navActive : styles.navLink}
               aria-current={pathname === link.href ? "page" : undefined}
             >
-              {link.label}
+              {t(link.label)}
             </Link>
           ))}
         </nav>
-        <Link href="/#carrito" className={styles.cartPill} aria-label={`Carrito: ${units} artículos, ${eur.format(cart.total)}`}>
+        <LocaleSwitch />
+        <Link href="/#carrito" className={styles.cartPill} aria-label={t("header.cartLabel", { n: units, total })}>
           <span aria-hidden="true">🛒</span>
           <span className={styles.cartCount}>{units}</span>
-          <span className={styles.cartPillTotal}>{eur.format(cart.total)}</span>
+          <span className={styles.cartPillTotal}>{total}</span>
         </Link>
       </div>
     </header>
