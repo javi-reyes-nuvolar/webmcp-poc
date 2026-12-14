@@ -83,7 +83,7 @@ export function Shop() {
       </section>
 
       <div className={styles.shopLayout}>
-        <section id="catalogo" aria-labelledby="catalog-title" className={styles.catalog}>
+        <section id="catalogo" aria-labelledby="catalog-title" className={styles.catalog} data-agent="catalog">
           <div className={styles.sectionHead}>
             <h2 id="catalog-title" className={styles.sectionTitle}>
               {t("shop.catalog")}
@@ -108,7 +108,7 @@ export function Shop() {
               const { averageRating, count } = getReviews(product.sku);
               const soldOut = product.stock === 0;
               return (
-                <li key={product.sku} className={styles.card}>
+                <li key={product.sku} className={styles.card} data-agent={`product:${product.sku}`}>
                   <button
                     type="button"
                     className={styles.cardMedia}
@@ -159,7 +159,7 @@ export function Shop() {
           </ul>
         </section>
 
-        <aside id="carrito" aria-labelledby="cart-title" className={styles.cart}>
+        <aside id="carrito" aria-labelledby="cart-title" className={styles.cart} data-agent="cart">
           <h2 id="cart-title" className={styles.cartTitle}>
             {t("cart.title")}
           </h2>

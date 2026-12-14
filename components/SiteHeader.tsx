@@ -40,13 +40,14 @@ export function SiteHeader() {
               href={link.href}
               className={pathname === link.href ? styles.navActive : styles.navLink}
               aria-current={pathname === link.href ? "page" : undefined}
+              data-agent={`nav:${link.href}`}
             >
               {t(link.label)}
             </Link>
           ))}
         </nav>
         <LocaleSwitch />
-        <Link href="/#carrito" className={styles.cartPill} aria-label={tp("header.cartLabel", units, { total })}>
+        <Link href="/#carrito" className={styles.cartPill} data-agent="cart" aria-label={tp("header.cartLabel", units, { total })}>
           <span aria-hidden="true">🛒</span>
           <span className={styles.cartCount}>{units}</span>
           <span className={styles.cartPillTotal}>{total}</span>

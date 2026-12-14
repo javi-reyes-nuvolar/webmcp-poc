@@ -5,11 +5,14 @@
 // mounted when closed, because it hosts the tools of every page.
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { clearEntries, getEntries, getServerEntries, isCall, subscribe, type CallEntry } from "@/lib/agentLog";
+import { clearEntries, getEntries, getServerEntries, isCall, subscribe, type LogEntry } from "@/lib/agentLog";
+import { resetShop } from "@/lib/shop";
 import { formatTime } from "@/lib/i18n/format";
 import { useLocale } from "@/lib/i18n/locale";
 import { usePlural, useT } from "@/lib/i18n/messages";
+import { AgentHighlighter } from "./AgentHighlighter";
 import { GlobalTools } from "./GlobalTools";
+import { ToolChangeLog } from "./ToolChangeLog";
 import { ToolInspector } from "./ToolInspector";
 import styles from "./agent.module.css";
 
@@ -37,6 +40,8 @@ export function AgentPanel() {
 
   return (
     <>
+      <AgentHighlighter />
+      <ToolChangeLog />
       <button
         type="button"
         className={styles.fab}
@@ -45,9 +50,9 @@ export function AgentPanel() {
         aria-controls="agent-panel"
       >
         <span aria-hidden="true">🤖</span> WebMCP
-        {entries.length > 0 && (
-          <span className={pending ? styles.fabBadgePending : styles.fabBadge} aria-label={tp("agent.calls", entries.length)}>
-            {entries.length}
+        {calls.length > 0 && (
+          <span className={pending ? styles.fabBadgePending : styles.fabBadge} aria-label={tp("agent.calls", calls.length)}>
+            {calls.length}
           </span>
         )}
       </button>
@@ -71,7 +76,7 @@ export function AgentPanel() {
             className={tab === "activity" ? styles.tabActive : styles.tab}
             onClick={() => setTab("activity")}
           >
-            {t("agent.activity")} {entries.length > 0 && <span className={styles.tabCount}>{entries.length}</span>}
+            {t("agent.activity")} {calls.length > 0 && <span className={styles.tabCount}>{calls.length}</span>}
           </button>
           <button
             type="button"
@@ -86,7 +91,7 @@ export function AgentPanel() {
 
         <div className={styles.panelBody}>
           <div hidden={tab !== "activity"}>
-            <ActivityLog entries={calls} />
+            <ActivityLog entries={entries} />
           </div>
           <div hidden={tab !== "tools"}>
             <ToolInspector />
@@ -97,22 +102,69 @@ export function AgentPanel() {
   );
 }
 
-function ActivityLog({ entries }: { entries: readonly CallEntry[] }) {
+// Reset the shop first, then clear the log once the consequences have landed:
+// a waiting checkout's rejection is logged a few microtasks later, and the
+// tool list change caused by the emptied cart is logged after ToolChangeLog's
+// settle delay (150 ms).
+const RESET_SETTLE_MS = 400;
+
+function resetDemo() {
+  resetShop();
+  setTimeout(clearEntries, RESET_SETTLE_MS);
+}
+
+function ActivityLog({ entries }: { entries: readonly LogEntry[] }) {
   const t = useT();
   const tp = usePlural();
   const locale = useLocale();
-  if (entries.length === 0) return <p className={styles.empty}>{t("agent.empty")}</p>;
+  const calls = entries.filter(isCall).length;
+  const toolbar = (
+    <div className={styles.logToolbar}>
+      <span>{tp("agent.calls", calls)}</span>
+      <span className={styles.logActions}>
+        {entries.length > 0 && (
+          <button type="button" className={styles.linkButton} onClick={clearEntries}>
+            {t("agent.clear")}
+          </button>
+        )}
+        <button type="button" className={styles.resetButton} onClick={resetDemo}>
+          {t("agent.reset")}
+        </button>
+      </span>
+    </div>
+  );
+  if (entries.length === 0) {
+    return (
+      <>
+        {toolbar}
+        <p className={styles.empty}>{t("agent.empty")}</p>
+      </>
+    );
+  }
   return (
     <>
-      <div className={styles.logToolbar}>
-        <span>{tp("agent.calls", entries.length)}</span>
-        <button type="button" className={styles.linkButton} onClick={clearEntries}>
-          {t("agent.clear")}
-        </button>
-      </div>
+      {toolbar}
       <ol className={styles.log} aria-live="polite">
-        {entries.map((entry) => (
-          <li key={entry.id} className={styles.logEntry}>
+        {entries.map((entry) =>
+          entry.kind === "tools" ? (
+            <li key={entry.id} className={styles.toolsEntry}>
+              <span className={styles.logLabel}>{t("agent.toolsChanged")}</span>
+              <span className={styles.toolsDiff}>
+                {entry.added.map((name) => (
+                  <code key={`+${name}`} className={styles.toolAdded}>
+                    + {name}
+                  </code>
+                ))}
+                {entry.removed.map((name) => (
+                  <code key={`-${name}`} className={styles.toolRemoved}>
+                    − {name}
+                  </code>
+                ))}
+              </span>
+              <span className={styles.logMeta}>{formatTime(locale, entry.at)}</span>
+            </li>
+          ) : (
+            <li key={entry.id} className={styles.logEntry}>
             <details>
               <summary>
                 <span className={styles[`dot_${entry.status}`]} aria-hidden="true" />
@@ -134,8 +186,9 @@ function ActivityLog({ entries }: { entries: readonly CallEntry[] }) {
                 )}
               </div>
             </details>
-          </li>
-        ))}
+            </li>
+          ),
+        )}
       </ol>
     </>
   );

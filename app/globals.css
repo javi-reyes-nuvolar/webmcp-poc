@@ -69,3 +69,29 @@ button {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Highlight of what an agent just changed or read (components/AgentHighlighter.tsx).
+   Global on purpose: the class is set from outside the components' CSS modules. */
+@keyframes agent-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgb(184 97 42 / 0%);
+  }
+  20% {
+    box-shadow: 0 0 0 4px rgb(184 97 42 / 85%), 0 0 24px 6px rgb(184 97 42 / 35%);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(184 97 42 / 0%);
+  }
+}
+
+.agent-glow {
+  animation: agent-glow 1.6s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-glow {
+    animation: none;
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
