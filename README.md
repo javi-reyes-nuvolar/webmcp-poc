@@ -22,6 +22,8 @@ The shop runs in Spanish or English. Switch with the **ES | EN** buttons in the 
 - Spanish: <http://localhost:3411/?lang=es>
 - English: <http://localhost:3411/?lang=en>
 
+While `lang` is in the URL it wins on every load: if you open `?lang=en`, switch to ES and reload, the page comes back in English. Open the plain URL (or the other link) to keep the switch.
+
 The UI, product data and reviews follow the language, and so do the data the tools return (product names, descriptions, reviews), so the agent's answers match the screen. Searches match product names in both languages. Tool names, descriptions, schemas, errors and notices stay in English in both modes, because agents read them. The page is rendered in Spanish on the server and switches right after loading, so `?lang=en` shows Spanish for an instant.
 
 ## Tools

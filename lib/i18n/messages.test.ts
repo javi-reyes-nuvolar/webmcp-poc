@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatPrice, formatRating } from "./format";
-import { en, es, t } from "./messages";
+import { en, es, t, tp } from "./messages";
 
 describe("UI dictionary", () => {
   it("has the same keys in both languages and no empty strings", () => {
@@ -9,8 +9,8 @@ describe("UI dictionary", () => {
   });
 
   it("interpolates variables and leaves unknown placeholders alone", () => {
-    expect(t("es", "cart.units", { n: 2 })).toContain("2");
-    expect(t("en", "cart.units", {})).toContain("{n}");
+    expect(t("es", "shop.inStock", { n: 2 })).toBe("2 en stock");
+    expect(t("en", "shop.inStock", {})).toBe("{n} in stock");
   });
 });
 
@@ -45,5 +45,23 @@ describe("keys the components use", () => {
       "locale.switch",
     ];
     for (const key of keys) expect(es, key).toHaveProperty([key]);
+  });
+});
+
+describe("plural messages", () => {
+  it("pick the singular or plural form by count", () => {
+    expect(tp("es", "agent.calls", 1)).toBe("1 llamada");
+    expect(tp("es", "agent.calls", 2)).toBe("2 llamadas");
+    expect(tp("en", "agent.calls", 1)).toBe("1 call");
+    expect(tp("en", "agent.calls", 0)).toBe("0 calls");
+    expect(tp("es", "product.reviewCount", 1, { rating: "5" })).toBe("5 · 1 reseña");
+    expect(tp("en", "header.cartLabel", 1, { total: "€1.00" })).toBe("Cart: 1 item, €1.00");
+  });
+});
+
+describe("page metadata", () => {
+  it("has a description in both languages", () => {
+    expect(t("en", "meta.description")).toMatch(/WebMCP/);
+    expect(t("es", "meta.description")).toMatch(/WebMCP/);
   });
 });
