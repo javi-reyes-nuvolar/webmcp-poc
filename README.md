@@ -163,3 +163,7 @@ npm run build
 ```
 
 The WebMCP packages (`use-webmcp-tool`, `@w3c/webmcp-polyfill`, `webmcp-types`) are pinned to exact versions on purpose, because the API they follow is still changing. Upgrade them together and re-test the tools in a browser afterwards.
+
+## License
+
+[MIT](LICENSE). The stock photos keep their own licences; see [CREDITS.md](CREDITS.md).
