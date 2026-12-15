@@ -425,7 +425,9 @@
   position: fixed;
   right: 24px;
   bottom: 84px;
-  z-index: 40;
+  /* Above the open panel (50): a cancel from the inspector happens there.
+     It never takes clicks, so it cannot block the panel. */
+  z-index: 51;
   pointer-events: none;
 }
 
