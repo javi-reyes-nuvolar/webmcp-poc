@@ -102,3 +102,19 @@ describe("resetLog", () => {
     }
   });
 });
+
+describe("cancellations", () => {
+  it("records a cancel entry, newest first, that is not a call", () => {
+    log.startCall("get_cart", {});
+    log.logCancel("checkout");
+    const [first] = log.getEntries();
+    expect(first).toMatchObject({ kind: "cancel", tool: "checkout" });
+    expect(log.isCall(first)).toBe(false);
+  });
+
+  it("counts toward the 50-entry cap", () => {
+    for (let i = 0; i < 60; i++) log.logCancel(`t${i}`);
+    expect(log.getEntries()).toHaveLength(50);
+    expect(log.getEntries()[0]).toMatchObject({ tool: "t59" });
+  });
+});
