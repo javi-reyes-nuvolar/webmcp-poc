@@ -18,7 +18,9 @@ export type CallEntry = {
 
 /** The page's tool list changed: tools that appeared and disappeared. */
 export type ToolsEntry = { kind: "tools"; id: number; added: string[]; removed: string[]; at: number };
-export type LogEntry = CallEntry | ToolsEntry;
+/** An agent cancelled a running tool call (the WebMCP `toolcancel` event). */
+export type CancelEntry = { kind: "cancel"; id: number; tool: string; at: number };
+export type LogEntry = CallEntry | ToolsEntry | CancelEntry;
 
 const MAX_ENTRIES = 50;
 
@@ -76,6 +78,12 @@ export function logToolChange(added: string[], removed: string[]) {
   if (!added.length && !removed.length) return;
   if (Date.now() < quietUntil) return;
   entries = [{ kind: "tools" as const, id: nextId++, added, removed, at: Date.now() }, ...entries].slice(0, MAX_ENTRIES);
+  notify();
+}
+
+/** Records that an agent cancelled a call of `tool`. */
+export function logCancel(tool: string) {
+  entries = [{ kind: "cancel" as const, id: nextId++, tool, at: Date.now() }, ...entries].slice(0, MAX_ENTRIES);
   notify();
 }
 
