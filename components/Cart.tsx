@@ -18,7 +18,7 @@ import {
 import { formatPrice } from "@/lib/i18n/format";
 import { useLocale } from "@/lib/i18n/locale";
 import { type MessageKey, useT } from "@/lib/i18n/messages";
-import { ShopTools } from "./ShopTools";
+import { CartTools } from "./CartTools";
 import styles from "@/app/page.module.css";
 
 const couponKey = (code: string) => `coupon.${code}` as MessageKey;
@@ -47,8 +47,10 @@ export function Cart() {
 
   return (
     <main className={styles.cartPage}>
-      <h1 className={styles.pageTitle}>{t("cart.title")}</h1>
-      <section aria-label={t("cart.title")} className={styles.cartPanel} data-agent="cart">
+      <h1 id="cart-title" className={styles.pageTitle}>
+        {t("cart.title")}
+      </h1>
+      <section aria-labelledby="cart-title" className={styles.cartPanel} data-agent="cart">
         {error && (
           <p role="alert" className={styles.alert}>
             {error}
@@ -185,7 +187,7 @@ export function Cart() {
           </p>
         )}
       </section>
-      <ShopTools cartIsEmpty={cart.lines.length === 0} hasCoupon={cart.coupon !== null} />
+      <CartTools cartIsEmpty={cart.lines.length === 0} hasCoupon={cart.coupon !== null} />
     </main>
   );
 }

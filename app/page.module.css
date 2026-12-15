@@ -138,7 +138,7 @@
   font-size: 0.9rem;
 }
 
-/* Phones: brand, language and cart on one row, the nav below. */
+/* Phones: brand, language and cart count on one row, the nav below. */
 @media (max-width: 640px) {
   .headerInner {
     flex-wrap: wrap;
@@ -162,6 +162,12 @@
 
   .localeSwitch {
     margin-right: 0;
+  }
+
+  /* The nav has a Cart link, so the pill shows only the count here; its
+     aria-label still gives the total. */
+  .cartPillTotal {
+    display: none;
   }
 }
 
@@ -642,6 +648,10 @@
 
 .notice {
   background: var(--info-soft);
+}
+
+.catalogAlert {
+  margin-bottom: 20px;
 }
 
 .success {
