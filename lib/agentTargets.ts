@@ -40,6 +40,8 @@ export function highlightTargets(tool: string, inputJson: string): string[] {
     }
     case "open_page": {
       const page = typeof input.page === "string" ? input.page.trim().toLowerCase() : "";
+      // The cart has no nav link: the header cart pill stands for it.
+      if (page === "cart") return ["cart"];
       return Object.hasOwn(PAGES, page) ? [`nav:${PAGES[page as keyof typeof PAGES]}`] : [];
     }
     case "subscribe_newsletter":

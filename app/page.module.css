@@ -164,8 +164,8 @@
     margin-right: 0;
   }
 
-  /* The nav has a Cart link, so the pill shows only the count here; its
-     aria-label still gives the total. */
+  /* Room is short: the pill shows only the count here; its aria-label still
+     gives the total, and the cart page shows it. */
   .cartPillTotal {
     display: none;
   }
