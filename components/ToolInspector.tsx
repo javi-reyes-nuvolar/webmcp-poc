@@ -5,7 +5,7 @@
 // Lets you try the PoC without any LLM or extension. Calls also appear in the
 // panel's activity log, because every tool is traced.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/messages";
 import { watchTools } from "./modelContext";
 import styles from "./agent.module.css";
@@ -35,6 +35,7 @@ export function ToolInspector() {
   const [input, setInput] = useState("{}");
   const [lastRun, setLastRun] = useState<LastRun | null>(null);
   const [busy, setBusy] = useState(false);
+  const running = useRef<AbortController | null>(null);
   const t = useT();
 
   useEffect(() => watchTools(setTools), []);
@@ -52,8 +53,10 @@ export function ToolInspector() {
       return;
     }
     setBusy(true);
+    const controller = new AbortController();
+    running.current = controller;
     try {
-      const result = parse(await context.executeTool(current, parsed));
+      const result = parse(await context.executeTool(current, parsed, { signal: controller.signal }));
       setLastRun({ tool: current.name, output: pretty(result), ok: !isErrorResult(result) });
     } catch (error) {
       setLastRun({
@@ -62,6 +65,7 @@ export function ToolInspector() {
         ok: false,
       });
     }
+    running.current = null;
     setBusy(false);
   }
 
@@ -115,6 +119,13 @@ export function ToolInspector() {
           <button type="button" className={styles.run} onClick={run} disabled={busy}>
             {busy ? t("inspector.running") : t("inspector.run", { tool: current.name })}
           </button>
+          {busy && (
+            // Aborting executeTool() is how an agent cancels a call; the page
+            // then gets the standard `toolcancel` event.
+            <button type="button" className={styles.cancelRun} onClick={() => running.current?.abort()}>
+              {t("inspector.cancel")}
+            </button>
+          )}
           {lastRun && lastRun.tool === current.name && (
             <pre className={lastRun.ok ? styles.result : styles.resultError} data-testid="tool-result">
               {lastRun.output}
