@@ -6,7 +6,7 @@
 //
 // The page that owns those tools publishes the key of the state its
 // registered tools match (`null` while they catch up). Pages without such
-// tools (/pedidos) leave `pageToolsMounted` false, so nothing waits there.
+// tools (/ and /pedidos) leave `pageToolsMounted` false, so nothing waits there.
 //
 // Relative import on purpose: Vitest does not resolve the `@/` alias.
 import { getState, type ShopState } from "../lib/shop";

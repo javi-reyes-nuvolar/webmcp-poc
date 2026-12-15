@@ -1,7 +1,7 @@
 "use client";
 
-// WebMCP adapter for the tools of the shop page (/) that depend on the cart.
-// An agent only sees them while the cart allows them; they disappear when it
+// WebMCP adapter for the tools of the cart page (/carrito). An agent only sees
+// them on that page and while the cart allows them; they disappear when it
 // navigates to another page. Every `execute` delegates to lib/shop.ts.
 
 import { useEffect } from "react";
@@ -12,7 +12,7 @@ import { publishToolSync, setPageToolsMounted, settled, syncKey } from "./toolSy
 
 type Input = Record<string, unknown>;
 
-export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; hasCoupon: boolean }) {
+export function CartTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; hasCoupon: boolean }) {
   const remove = useWebMCP<Input>({
     name: "remove_from_cart",
     description:
@@ -44,7 +44,7 @@ export function ShopTools({ cartIsEmpty, hasCoupon }: { cartIsEmpty: boolean; ha
   });
 
   // The page, not the agent, enforces approval: the call stays pending until
-  // the user accepts or declines the prompt that Shop.tsx shows.
+  // the user accepts or declines the prompt that Cart.tsx shows.
   const placeOrder = useWebMCP<Input>({
     name: "checkout",
     description:

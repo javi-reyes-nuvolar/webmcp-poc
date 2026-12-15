@@ -95,7 +95,7 @@ export function Shop() {
           </div>
 
           {error && (
-            <p role="alert" className={styles.alert}>
+            <p role="alert" className={`${styles.alert} ${styles.catalogAlert}`}>
               {error}
             </p>
           )}

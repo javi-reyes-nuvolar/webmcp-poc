@@ -129,7 +129,7 @@ It is a separate settings file, not `.claude/settings.json`, so normal sessions 
 | [lib/shop.ts](lib/shop.ts) | The single application service: catalog, stock, cart, orders and all validation. The buttons, the tools and the tests all call it. |
 | [lib/catalog.ts](lib/catalog.ts), [lib/reviews.ts](lib/reviews.ts), [lib/coupons.ts](lib/coupons.ts), [lib/newsletter.ts](lib/newsletter.ts) | Catalog data, reviews, coupon rules and newsletter subscriptions. |
 | [components/GlobalTools.tsx](components/GlobalTools.tsx) | WebMCP adapter for the tools of every page, mounted from [app/layout.tsx](app/layout.tsx). One `useWebMCP` hook per tool, each delegating to `lib/`. |
-| [components/ShopTools.tsx](components/ShopTools.tsx), [components/OrderTools.tsx](components/OrderTools.tsx) | WebMCP adapters for the tools of `/carrito` and `/pedidos`. |
+| [components/CartTools.tsx](components/CartTools.tsx), [components/OrderTools.tsx](components/OrderTools.tsx) | WebMCP adapters for the tools of `/carrito` and `/pedidos`. |
 | [components/pages.ts](components/pages.ts) | Pages that `open_page` can open. |
 | [components/toolSync.ts](components/toolSync.ts) | Makes write tools answer only once the tool list matches the state. |
 | [components/toolResult.ts](components/toolResult.ts) | `structuredContent` helper and the JSON schemas of the tool outputs. |
