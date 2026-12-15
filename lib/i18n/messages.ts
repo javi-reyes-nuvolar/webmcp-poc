@@ -97,6 +97,9 @@ export const es = {
   "agent.clear": "Limpiar",
   "agent.reset": "Reiniciar demo",
   "agent.toolsChanged": "Herramientas",
+  "agent.cancelEntry": "Cancelada",
+  "agent.using": "🤖 El agente usa {tool}",
+  "agent.cancelled": "{tool}: llamada cancelada",
   "agent.input": "Entrada",
   "agent.result": "Resultado",
   "agent.error": "Error",
@@ -115,6 +118,7 @@ export const es = {
   "inspector.badJson": "El input no es JSON válido",
   "inspector.running": "Ejecutando…",
   "inspector.run": "Ejecutar {tool}",
+  "inspector.cancel": "Cancelar",
 } as const;
 
 export type MessageKey = keyof typeof es;
@@ -212,6 +216,9 @@ export const en: Record<MessageKey, string> = {
   "agent.clear": "Clear",
   "agent.reset": "Reset demo",
   "agent.toolsChanged": "Tools",
+  "agent.cancelEntry": "Cancelled",
+  "agent.using": "🤖 The agent is using {tool}",
+  "agent.cancelled": "{tool}: call cancelled",
   "agent.input": "Input",
   "agent.result": "Result",
   "agent.error": "Error",
@@ -230,6 +237,7 @@ export const en: Record<MessageKey, string> = {
   "inspector.badJson": "The input is not valid JSON",
   "inspector.running": "Running…",
   "inspector.run": "Run {tool}",
+  "inspector.cancel": "Cancel",
 };
 
 const DICTIONARIES: Record<Locale, Record<MessageKey, string>> = { es, en };

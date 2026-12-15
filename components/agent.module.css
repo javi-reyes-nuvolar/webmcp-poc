@@ -418,3 +418,60 @@
 .run:disabled {
   opacity: 0.6;
 }
+
+/* --- "agent is using a tool" toast ---------------------------------------- */
+
+.toastSlot {
+  position: fixed;
+  right: 24px;
+  bottom: 84px;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.toast,
+.toastCancelled {
+  max-width: min(320px, calc(100vw - 48px));
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #1d1611;
+  color: #f5ede4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  animation: toast-in 180ms ease-out;
+}
+
+.toast {
+  border: 1px solid #e0a106;
+}
+
+.toastCancelled {
+  border: 1px solid #f0a39a;
+  color: #f0a39a;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toastCancelled {
+    animation: none;
+  }
+}
+
+.cancelRun {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: 1px solid #f0a39a;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #f0a39a;
+  font: inherit;
+  cursor: pointer;
+}

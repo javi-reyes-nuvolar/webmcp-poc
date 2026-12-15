@@ -10,6 +10,7 @@ import { resetShop } from "@/lib/shop";
 import { formatTime } from "@/lib/i18n/format";
 import { useLocale } from "@/lib/i18n/locale";
 import { usePlural, useT } from "@/lib/i18n/messages";
+import { AgentActivityToast } from "./AgentActivityToast";
 import { AgentHighlighter } from "./AgentHighlighter";
 import { GlobalTools } from "./GlobalTools";
 import { ToolChangeLog } from "./ToolChangeLog";
@@ -42,6 +43,7 @@ export function AgentPanel() {
     <>
       <AgentHighlighter />
       <ToolChangeLog />
+      <AgentActivityToast />
       <button
         type="button"
         className={styles.fab}
@@ -140,7 +142,13 @@ function ActivityLog({ entries }: { entries: readonly LogEntry[] }) {
       {toolbar}
       <ol className={styles.log} aria-live="polite">
         {entries.map((entry) =>
-          entry.kind === "tools" ? (
+          entry.kind === "cancel" ? (
+            <li key={entry.id} className={styles.toolsEntry}>
+              <span className={styles.logLabel}>{t("agent.cancelEntry")}</span>
+              <code className={styles.toolRemoved}>{entry.tool}</code>
+              <span className={styles.logMeta}>{formatTime(locale, entry.at)}</span>
+            </li>
+          ) : entry.kind === "tools" ? (
             <li key={entry.id} className={styles.toolsEntry}>
               <span className={styles.logLabel}>{t("agent.toolsChanged")}</span>
               <span className={styles.toolsDiff}>
