@@ -12,7 +12,6 @@ import styles from "@/app/page.module.css";
 
 const LINKS = [
   { href: "/", label: "header.shop" },
-  { href: "/carrito", label: "header.cart" },
   { href: "/pedidos", label: "header.orders" },
 ] as const;
 
@@ -48,7 +47,13 @@ export function SiteHeader() {
           ))}
         </nav>
         <LocaleSwitch />
-        <Link href="/carrito" className={styles.cartPill} data-agent="cart" aria-label={tp("header.cartLabel", units, { total })}>
+        <Link
+          href="/carrito"
+          className={styles.cartPill}
+          data-agent="cart"
+          aria-label={tp("header.cartLabel", units, { total })}
+          aria-current={pathname === "/carrito" ? "page" : undefined}
+        >
           <span aria-hidden="true">🛒</span>
           <span className={styles.cartCount}>{units}</span>
           <span className={styles.cartPillTotal}>{total}</span>

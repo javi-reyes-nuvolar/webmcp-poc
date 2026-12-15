@@ -14,7 +14,7 @@ describe("highlightTargets", () => {
     ["get_order_status", '{"orderId":"demo-0001"}', ["order:DEMO-0001"]],
     ["open_page", '{"page":"orders"}', ["nav:/pedidos"]],
     ["open_page", '{"page":"shop"}', ["nav:/"]],
-    ["open_page", '{"page":"cart"}', ["nav:/carrito"]],
+    ["open_page", '{"page":"cart"}', ["cart"]],
     ["subscribe_newsletter", '{"email":"a@b.c"}', ["newsletter"]],
   ])("%s %s", (tool, input, expected) => {
     expect(highlightTargets(tool, input)).toEqual(expected);
