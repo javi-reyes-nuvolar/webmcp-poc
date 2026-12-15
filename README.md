@@ -65,10 +65,11 @@ Known issue (Chrome 158, 2026-12-11): after `open_page` takes the app to `/pedid
 
 There are three ways, from least to most setup.
 
-**In the page, in any browser.** The "🤖 WebMCP" button at the bottom right opens the agent panel. Its "Actividad" tab is a live log of every tool call, from a browser agent or from the inspector, including calls still waiting (such as `checkout` before the user answers); keep it open during demos. Its "Herramientas" tab is the inspector, which plays the agent: it lists the tools with `getTools()` and runs them with `executeTool()`. Three aids are there for talks:
+**In the page, in any browser.** The "🤖 WebMCP" button at the bottom right opens the agent panel. Its "Actividad" tab is a live log of every tool call, from a browser agent or from the inspector, including calls still waiting (such as `checkout` before the user answers); keep it open during demos. Its "Herramientas" tab is the inspector, which plays the agent: it lists the tools with `getTools()` and runs them with `executeTool()`; while a call runs, "Cancelar" aborts it through the `signal` option, as an agent would. Four aids are there for talks:
 
 - Whatever a successful tool call touched glows for a moment: the cart (and the header cart pill), a product card, the catalog, an order, a nav link or the newsletter band. With reduced motion turned on, it gets an outline instead.
 - The "Actividad" log also shows when the page's tool list changes, for example `+ checkout · + apply_coupon` once the cart has something in it, or `+ list_orders` after `open_page` moves to `/pedidos`. The tool list on first load is the baseline and is not logged.
+- While an agent uses a tool, a notice above the WebMCP button says which one ("🤖 El agente usa `add_to_cart`"), visible with the panel closed. It comes from the standard `toolactivated` and `toolcancel` events of `document.modelContext`, not from the page's own wrappers, and stays on while the call is pending (at least 1.5 s), so a `checkout` waiting for the user keeps it lit. A cancelled call shows "llamada cancelada" and a "Cancelada" line in the log. Chrome 158 fires both events natively.
 - "Reiniciar demo" puts the shop back as it was on load (cart, coupon, orders, stock) and empties the log, without reloading, so the language is kept. A checkout waiting for confirmation is rejected and the agent is told the demo was reset.
 
 Where the browser has no native WebMCP, `@w3c/webmcp-polyfill` provides the API. The polyfill lets the page register and run tools, but it does not connect them to any real agent.
@@ -137,15 +138,16 @@ It is a separate settings file, not `.claude/settings.json`, so normal sessions 
 | [components/NewsletterForm.tsx](components/NewsletterForm.tsx), [declarative.d.ts](declarative.d.ts) | The declarative newsletter form and the types for its attributes. |
 | [components/AgentPanel.tsx](components/AgentPanel.tsx), [components/ToolInspector.tsx](components/ToolInspector.tsx) | The agent panel: live activity log and the in-page inspector. |
 | [lib/agentLog.ts](lib/agentLog.ts), [components/traced.ts](components/traced.ts) | The activity log store (tool calls and tool-list changes), and the wrapper that records every tool call in it. |
-| [lib/agentTargets.ts](lib/agentTargets.ts), [components/AgentHighlighter.tsx](components/AgentHighlighter.tsx), [components/ToolChangeLog.tsx](components/ToolChangeLog.tsx), [components/modelContext.ts](components/modelContext.ts) | Demo aids: which `data-agent` element a call touched and the glow, tool-list change lines, and the shared tool-list watcher. |
+| [lib/agentTargets.ts](lib/agentTargets.ts), [components/AgentHighlighter.tsx](components/AgentHighlighter.tsx), [components/ToolChangeLog.tsx](components/ToolChangeLog.tsx), [components/AgentActivityToast.tsx](components/AgentActivityToast.tsx), [lib/agentActivity.ts](lib/agentActivity.ts), [components/modelContext.ts](components/modelContext.ts) | Demo aids: which `data-agent` element a call touched and the glow, tool-list change lines, the "agent is using a tool" notice, and the shared watchers of the tool list and tool events. |
 | [lib/i18n/](lib/i18n/), [components/LocaleSwitch.tsx](components/LocaleSwitch.tsx) | Active language store, UI dictionary (`es` and `en` with the same keys), number and date formatting, English catalog and reviews, and the header switch. |
 | [instrumentation-client.ts](instrumentation-client.ts) | Loads the polyfill before hydration. It never replaces a native implementation. |
 
-Three decisions are worth knowing before changing the code:
+Four decisions are worth knowing before changing the code:
 
 - **Validation lives in code, not in the schema.** WebMCP does not enforce `inputSchema`, so `lib/shop.ts` takes `unknown` inputs and checks them. Failures are returned to the agent as `isError` results with a message it can act on.
 - **The page enforces confirmation.** `consequentialHint` is a hint the agent may ignore, so the `checkout` tool calls `requestCheckout()`, which settles only on the user's answer. The prompt focuses "Decline", so a stray Enter cannot place the order, and on every other page a banner under the header points back to it.
-- **Tools answer after the tool list is up to date.** The cart-dependent tools of `/carrito` are registered by React effects, slightly after the cart changes. Tools that change the cart wait for that before responding (2 s at most), so an agent never reads a stale list. On `/` and `/pedidos` there are no such tools, so nothing waits.
+- **Tools answer after the tool list is up to date.** The cart-dependent tools of `/carrito` are registered by React effects, slightly after the cart changes. Tools that change the cart wait for that before responding (2 s at most), so an agent never reads a stale list. On `/` and `/pedidos` there are no such tools, so nothing waits. The WebMCP draft has a standard way to say this, `document.modelContext.waitForToolsUntil(promise)`, which tells agents to wait before reading the tool list; Chrome 158 does not implement it yet, so the page waits on its own.
+- **The page learns about agent activity from standard events.** `toolactivated` (a call started) and `toolcancel` (an agent aborted one) carry only the tool name. The activity log still wraps every `execute` (`components/traced.ts`) because it shows inputs and results, which the events do not carry.
 
 Product and hero photos are free stock images from Unsplash and Pexels, stored in `public/`; see [CREDITS.md](CREDITS.md).
 
